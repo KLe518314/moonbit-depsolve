@@ -131,3 +131,87 @@ test "lockfile text renders name at version lines" {
   let locked = solved_or_abort(@depsolve.resolve(reg, [must_dep("lib", "^1.0.0")]))
   assert_eq(@depsolve.lockfile_text(locked), "lib@1.2.0")
 }
+
+///|
+test "resolver handles a dependency cycle" {
+  let mut reg = @depsolve.registry_new()
+  reg = @depsolve.registry_add(reg, "a", [must_info("1.0.0", [must_dep("b", "^1.0.0")])])
+  reg = @depsolve.registry_add(reg, "b", [must_info("1.0.0", [must_dep("a", "^1.0.0")])])
+  let locked = solved_or_abort(@depsolve.resolve(reg, [must_dep("a", "^1.0.0")]))
+  assert_eq(locked_version(locked, "a"), "1.0.0")
+  assert_eq(locked_version(locked, "b"), "1.0.0")
+}
+
+///|
+test "resolver backtracks two levels down" {
+  let mut reg = @depsolve.registry_new()
+  reg = @depsolve.registry_add(reg, "a", [
+    must_info("2.0.0", [must_dep("b", "^2.0.0")]),
+    must_info("1.0.0", [must_dep("b", "^1.0.0")]),
+  ])
+  reg = @depsolve.registry_add(reg, "b", [
+    must_info("2.0.0", [must_dep("c", "^2.0.0")]),
+    must_info("1.0.0", [must_dep("c", "^1.0.0")]),
+  ])
+  reg = @depsolve.registry_add(reg, "c", [must_info("1.0.0", [])])
+  let locked = solved_or_abort(@depsolve.resolve(reg, [must_dep("a", ">=1.0.0")]))
+  assert_eq(locked_version(locked, "a"), "1.0.0")
+  assert_eq(locked_version(locked, "b"), "1.0.0")
+  assert_eq(locked_version(locked, "c"), "1.0.0")
+}
+
+///|
+test "resolver prefers releases over pre-releases" {
+  let mut reg = @depsolve.registry_new()
+  reg = @depsolve.registry_add(reg, "lib", [
+    must_info("1.2.3-alpha", []),
+    must_info("1.2.3-beta", []),
+    must_info("1.2.3", []),
+  ])
+  let locked = solved_or_abort(@depsolve.resolve(reg, [must_dep("lib", ">=1.2.3-alpha")]))
+  assert_eq(locked_version(locked, "lib"), "1.2.3")
+}
+
+///|
+test "resolver can lock an exact pre-release" {
+  let mut reg = @depsolve.registry_new()
+  reg = @depsolve.registry_add(reg, "lib", [
+    must_info("1.2.3-beta", []),
+    must_info("1.2.3", []),
+  ])
+  let locked = solved_or_abort(@depsolve.resolve(reg, [must_dep("lib", "=1.2.3-beta")]))
+  assert_eq(locked_version(locked, "lib"), "1.2.3-beta")
+}
+
+///|
+test "resolver merges duplicate root constraints" {
+  let mut reg = @depsolve.registry_new()
+  reg = @depsolve.registry_add(reg, "lib", [
+    must_info("1.0.0", []),
+    must_info("1.2.0", []),
+    must_info("1.5.0", []),
+  ])
+  let locked = solved_or_abort(@depsolve.resolve(reg, [must_dep("lib", "^1.0.0"), must_dep("lib", ">=1.2.0")]))
+  assert_eq(locked_version(locked, "lib"), "1.5.0")
+}
+
+///|
+test "registry entries are tried highest-first regardless of insertion order" {
+  let mut reg = @depsolve.registry_new()
+  reg = @depsolve.registry_add(reg, "lib", [
+    must_info("2.0.0", []),
+    must_info("1.0.0", []),
+    must_info("1.2.0", []),
+  ])
+  let locked = solved_or_abort(@depsolve.resolve(reg, [must_dep("lib", "^1.0.0")]))
+  assert_eq(locked_version(locked, "lib"), "1.2.0")
+}
+
+///|
+test "registry_add replaces an existing entry" {
+  let mut reg = @depsolve.registry_new()
+  reg = @depsolve.registry_add(reg, "lib", [must_info("1.0.0", [])])
+  reg = @depsolve.registry_add(reg, "lib", [must_info("2.0.0", [])])
+  let locked = solved_or_abort(@depsolve.resolve(reg, [must_dep("lib", "*")]))
+  assert_eq(locked_version(locked, "lib"), "2.0.0")
+}
