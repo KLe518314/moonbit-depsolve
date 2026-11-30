@@ -530,7 +530,13 @@ fn intersect_tuples(
 /// The release version with the same core triple: pre-release and build
 /// metadata are dropped.
 fn strip_pre(v : Version) -> Version {
-  Version::{ major: v.major, minor: v.minor, patch: v.patch, prerelease: [], build: [], }
+  Version::{
+    major: v.major,
+    minor: v.minor,
+    patch: v.patch,
+    prerelease: [],
+    build: [],
+  }
 }
 
 ///|
@@ -596,7 +602,10 @@ fn contains_set(sets : Array[Array[Comparator]], s : Array[Comparator]) -> Bool 
 /// admissible in the merged set only when a pre-release comparator on
 /// BOTH sides names it. Returns `None` when the merged set is
 /// unsatisfiable.
-fn merge_sets(a : Array[Comparator], b : Array[Comparator]) -> Array[Comparator]? {
+fn merge_sets(
+  a : Array[Comparator],
+  b : Array[Comparator],
+) -> Array[Comparator]? {
   let allowed = intersect_tuples(named_tuples(a), named_tuples(b))
   let out : Array[Comparator] = []
   for c in a {
@@ -623,10 +632,7 @@ pub fn Range::intersect(self : Range, other : Range) -> Range {
   for set_a in self.sets {
     for set_b in other.sets {
       match merge_sets(set_a, set_b) {
-        Some(merged) =>
-          if !contains_set(sets, merged) {
-            sets.push(merged)
-          }
+        Some(merged) => if !contains_set(sets, merged) { sets.push(merged) }
         None => ()
       }
     }
@@ -636,7 +642,7 @@ pub fn Range::intersect(self : Range, other : Range) -> Range {
     // range renders and reports as empty instead of vacuous.
     sets.push([cmp(OpGte, ver(1, 0, 0)), cmp(OpLt, ver(1, 0, 0))])
   }
-  Range::{ sets }
+  Range::{ sets, }
 }
 
 ///|
@@ -652,7 +658,7 @@ pub fn Range::union(self : Range, other : Range) -> Range {
       sets.push(s)
     }
   }
-  Range::{ sets }
+  Range::{ sets, }
 }
 
 ///|
@@ -673,7 +679,7 @@ fn max_bound(a : Bound?, b : Bound) -> Bound {
       } else if ord < 0 {
         x
       } else {
-        Bound::{ version: x.version, inclusive: x.inclusive && b.inclusive }
+        Bound::{ version: x.version, inclusive: x.inclusive && b.inclusive, }
       }
     }
   }
@@ -690,7 +696,7 @@ fn min_bound(a : Bound?, b : Bound) -> Bound {
       } else if ord > 0 {
         x
       } else {
-        Bound::{ version: x.version, inclusive: x.inclusive && b.inclusive }
+        Bound::{ version: x.version, inclusive: x.inclusive && b.inclusive, }
       }
     }
   }
@@ -708,7 +714,13 @@ fn smallest_release_at_or_after(v : Version, inclusive : Bool) -> Version {
   if inclusive {
     return v
   }
-  Version::{ major: v.major, minor: v.minor, patch: v.patch + 1, prerelease: [], build: [], }
+  Version::{
+    major: v.major,
+    minor: v.minor,
+    patch: v.patch + 1,
+    prerelease: [],
+    build: [],
+  }
 }
 
 ///|
@@ -736,13 +748,21 @@ fn set_satisfiable(set : Array[Comparator]) -> Bool {
   for c in set {
     match c.op {
       OpGte =>
-        lower = Some(max_bound(lower, Bound::{ version: c.version, inclusive: true }))
+        lower = Some(
+          max_bound(lower, Bound::{ version: c.version, inclusive: true, }),
+        )
       OpGt =>
-        lower = Some(max_bound(lower, Bound::{ version: c.version, inclusive: false }))
+        lower = Some(
+          max_bound(lower, Bound::{ version: c.version, inclusive: false, }),
+        )
       OpLte =>
-        upper = Some(min_bound(upper, Bound::{ version: c.version, inclusive: true }))
+        upper = Some(
+          min_bound(upper, Bound::{ version: c.version, inclusive: true, }),
+        )
       OpLt =>
-        upper = Some(min_bound(upper, Bound::{ version: c.version, inclusive: false }))
+        upper = Some(
+          min_bound(upper, Bound::{ version: c.version, inclusive: false, }),
+        )
       OpEq => ()
     }
   }

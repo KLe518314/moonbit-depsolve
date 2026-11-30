@@ -11,7 +11,12 @@ repository = "https://github.com/KLe518314/moonbit-depsolve"
 
 license = "Apache-2.0"
 
-keywords = [ "semver", "dependency-resolver", "package-manager", "version-range" ]
+keywords = [
+  "semver",
+  "dependency-resolver",
+  "package-manager",
+  "version-range",
+]
 
 preferred_target = "wasm"
 

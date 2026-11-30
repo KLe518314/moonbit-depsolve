@@ -1,5 +1,6 @@
 ///|
 /// Whitebox tests for the resolver internals.
+
 ///|
 fn wb_range(s : String) -> @semver.Range {
   match @semver.Range::parse(s) {
@@ -19,8 +20,8 @@ fn wb_version(s : String) -> @semver.Version {
 ///|
 test "merged_range intersects every imposed range" {
   let imposed = [
-    Imposed::{ name: "lib", range: wb_range("^1.0.0"), from: "root" },
-    Imposed::{ name: "lib", range: wb_range(">=1.2.0"), from: "root" },
+    Imposed::{ name: "lib", range: wb_range("^1.0.0"), from: "root", },
+    Imposed::{ name: "lib", range: wb_range(">=1.2.0"), from: "root", },
   ]
   let merged = merged_range(imposed)
   assert_true(merged.satisfies(wb_version("1.5.0")))
@@ -30,15 +31,15 @@ test "merged_range intersects every imposed range" {
 ///|
 test "pick_unassigned returns the first unconstrained package" {
   let imposed = [
-    Imposed::{ name: "a", range: wb_range("^1.0.0"), from: "root" },
-    Imposed::{ name: "b", range: wb_range("^1.0.0"), from: "root" },
+    Imposed::{ name: "a", range: wb_range("^1.0.0"), from: "root", },
+    Imposed::{ name: "b", range: wb_range("^1.0.0"), from: "root", },
   ]
   assert_eq(pick_unassigned(imposed, []), Some("a"))
-  let assigned = [Locked::{ name: "a", version: wb_version("1.0.0") }]
+  let assigned = [Locked::{ name: "a", version: wb_version("1.0.0"), }]
   assert_eq(pick_unassigned(imposed, assigned), Some("b"))
   let both = [
-    Locked::{ name: "a", version: wb_version("1.0.0") },
-    Locked::{ name: "b", version: wb_version("1.0.0") },
+    Locked::{ name: "a", version: wb_version("1.0.0"), },
+    Locked::{ name: "b", version: wb_version("1.0.0"), },
   ]
   assert_eq(pick_unassigned(imposed, both), None)
 }
@@ -47,15 +48,15 @@ test "pick_unassigned returns the first unconstrained package" {
 test "check_assigned catches a locked version outside its merged range" {
   let reg = registry_new()
   let imposed = [
-    Imposed::{ name: "lib", range: wb_range("^2.0.0"), from: "root" },
+    Imposed::{ name: "lib", range: wb_range("^2.0.0"), from: "root", },
   ]
-  let assigned = [Locked::{ name: "lib", version: wb_version("1.0.0") }]
+  let assigned = [Locked::{ name: "lib", version: wb_version("1.0.0"), }]
   match check_assigned(reg, imposed, assigned) {
     Some(c) => assert_eq(c.name, "lib")
     None => abort("check_assigned should have failed")
   }
   let ok_imposed = [
-    Imposed::{ name: "lib", range: wb_range("^1.0.0"), from: "root" },
+    Imposed::{ name: "lib", range: wb_range("^1.0.0"), from: "root", },
   ]
   assert_true(check_assigned(reg, ok_imposed, assigned) is None)
 }
@@ -63,9 +64,9 @@ test "check_assigned catches a locked version outside its merged range" {
 ///|
 test "sort_desc orders by precedence, highest first" {
   let infos = [
-    VersionInfo::{ version: wb_version("1.0.0"), deps: [] },
-    VersionInfo::{ version: wb_version("2.0.0"), deps: [] },
-    VersionInfo::{ version: wb_version("1.2.0"), deps: [] },
+    VersionInfo::{ version: wb_version("1.0.0"), deps: [], },
+    VersionInfo::{ version: wb_version("2.0.0"), deps: [], },
+    VersionInfo::{ version: wb_version("1.2.0"), deps: [], },
   ]
   let sorted = sort_desc(infos)
   assert_eq(sorted[0].version.to_string(), "2.0.0")

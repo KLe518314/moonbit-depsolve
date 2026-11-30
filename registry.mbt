@@ -1,6 +1,7 @@
 ///|
 /// The resolver's data model: a registry of published package versions
 /// and the dependency edges between them.
+
 ///|
 /// One dependency edge: package `name` must satisfy `range`.
 pub struct Dependency {
@@ -60,9 +61,12 @@ pub fn registry_versions(reg : Registry, name : String) -> Array[VersionInfo] {
 ///|
 /// Parse one dependency edge from a range string, e.g.
 /// `dep("lib", "^1.2.0")`.
-pub fn parse_dependency(name : String, range_str : String) -> Result[Dependency, String] {
+pub fn parse_dependency(
+  name : String,
+  range_str : String,
+) -> Result[Dependency, String] {
   match @semver.Range::parse(range_str) {
-    Ok(r) => Ok(Dependency::{ name, range: r })
+    Ok(r) => Ok(Dependency::{ name, range: r, })
     Err(e) => Err(e)
   }
 }
@@ -75,7 +79,7 @@ pub fn version_info(
   deps : Array[Dependency],
 ) -> Result[VersionInfo, String] {
   match @semver.parse(version_str) {
-    Ok(v) => Ok(VersionInfo::{ version: v, deps })
+    Ok(v) => Ok(VersionInfo::{ version: v, deps, })
     Err(e) => Err(e)
   }
 }

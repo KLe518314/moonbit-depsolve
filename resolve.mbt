@@ -1,5 +1,6 @@
 ///|
 /// The resolver: backtracking dependency-graph resolution.
+
 ///|
 /// One locked package: the version chosen for a package name.
 pub struct Locked {
@@ -59,7 +60,10 @@ fn merged_range(constraints : Array[Imposed]) -> @semver.Range {
 ///|
 /// The first package with constraints but no assignment yet, in
 /// imposition order; `None` when every constrained package is locked.
-fn pick_unassigned(imposed : Array[Imposed], assigned : Array[Locked]) -> String? {
+fn pick_unassigned(
+  imposed : Array[Imposed],
+  assigned : Array[Locked],
+) -> String? {
   for c in imposed {
     let mut found = false
     for l in assigned {
@@ -97,7 +101,7 @@ fn check_assigned(
           available.push(info.version)
         }
       }
-      return Some(Conflict::{ name: l.name, constraints, available })
+      return Some(Conflict::{ name: l.name, constraints, available, })
     }
   }
   None
@@ -126,14 +130,18 @@ fn copy_locked(a : Array[Locked]) -> Array[Locked] {
 /// candidate versions highest-first, and backtrack on failure. The
 /// first solution found is maximal: every package gets the highest
 /// version its constraints allow.
-fn solve(reg : Registry, imposed : Array[Imposed], assigned : Array[Locked]) -> ResolveResult {
+fn solve(
+  reg : Registry,
+  imposed : Array[Imposed],
+  assigned : Array[Locked],
+) -> ResolveResult {
   match pick_unassigned(imposed, assigned) {
     None => Solved(assigned)
     Some(name) => {
       let constraints = imposed_for(imposed, name)
       let merged = merged_range(constraints)
       if merged.is_empty() {
-        return Conflict(Conflict::{ name: name, constraints, available: [] })
+        return Conflict(Conflict::{ name, constraints, available: [], })
       }
       let candidates = sort_desc(registry_versions(reg, name))
       let tried : Array[@semver.Version] = []
@@ -146,10 +154,10 @@ fn solve(reg : Registry, imposed : Array[Imposed], assigned : Array[Locked]) -> 
         let new_imposed = copy_imposed(imposed)
         let from = name + "@" + info.version.to_string()
         for d in info.deps {
-          new_imposed.push(Imposed::{ name: d.name, range: d.range, from })
+          new_imposed.push(Imposed::{ name: d.name, range: d.range, from, })
         }
         let new_assigned = copy_locked(assigned)
-        new_assigned.push(Locked::{ name, version: info.version })
+        new_assigned.push(Locked::{ name, version: info.version, })
         match check_assigned(reg, new_imposed, new_assigned) {
           Some(c) => {
             if deep_conflict is None {
@@ -161,16 +169,12 @@ fn solve(reg : Registry, imposed : Array[Imposed], assigned : Array[Locked]) -> 
         }
         match solve(reg, new_imposed, new_assigned) {
           Solved(locked) => return Solved(locked)
-          Conflict(c) => {
-            if deep_conflict is None {
-              deep_conflict = Some(c)
-            }
-          }
+          Conflict(c) => if deep_conflict is None { deep_conflict = Some(c) }
         }
       }
       match deep_conflict {
         Some(c) => Conflict(c)
-        None => Conflict(Conflict::{ name: name, constraints, available: tried })
+        None => Conflict(Conflict::{ name, constraints, available: tried, })
       }
     }
   }
@@ -182,7 +186,7 @@ fn solve(reg : Registry, imposed : Array[Imposed], assigned : Array[Locked]) -> 
 pub fn resolve(reg : Registry, root : Array[Dependency]) -> ResolveResult {
   let imposed : Array[Imposed] = []
   for d in root {
-    imposed.push(Imposed::{ name: d.name, range: d.range, from: "root" })
+    imposed.push(Imposed::{ name: d.name, range: d.range, from: "root", })
   }
   solve(reg, imposed, [])
 }
@@ -220,7 +224,9 @@ pub fn conflict_text(c : Conflict) -> String {
   if c.available.length() == 0 {
     out += "\n  no published version satisfies all of the above"
   } else {
-    out += "\n  " + c.available.length().to_string() + " version(s) satisfy the merged range but lead to conflicts"
+    out += "\n  " +
+      c.available.length().to_string() +
+      " version(s) satisfy the merged range but lead to conflicts"
   }
   out
 }

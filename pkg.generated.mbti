@@ -1,0 +1,65 @@
+// Generated using `moon info`, DON'T EDIT IT
+package "suncoke/depsolve"
+
+import {
+  "suncoke/depsolve/semver",
+}
+
+// Values
+pub fn conflict_text(Conflict) -> String
+
+pub fn lockfile_text(Array[Locked]) -> String
+
+pub fn parse_dependency(String, String) -> Result[Dependency, String]
+
+pub fn registry_add(Array[(String, Array[VersionInfo])], String, Array[VersionInfo]) -> Array[(String, Array[VersionInfo])]
+
+pub fn registry_new() -> Array[(String, Array[VersionInfo])]
+
+pub fn registry_versions(Array[(String, Array[VersionInfo])], String) -> Array[VersionInfo]
+
+pub fn resolve(Array[(String, Array[VersionInfo])], Array[Dependency]) -> ResolveResult
+
+pub fn sort_desc(Array[VersionInfo]) -> Array[VersionInfo]
+
+pub fn version_info(String, Array[Dependency]) -> Result[VersionInfo, String]
+
+// Errors
+
+// Types and methods
+pub struct Conflict {
+  name : String
+  constraints : Array[Imposed]
+  available : Array[@semver.Version]
+}
+
+pub struct Dependency {
+  name : String
+  range : @semver.Range
+}
+
+pub struct Imposed {
+  name : String
+  range : @semver.Range
+  from : String
+}
+
+pub struct Locked {
+  name : String
+  version : @semver.Version
+}
+
+pub enum ResolveResult {
+  Solved(Array[Locked])
+  Conflict(Conflict)
+}
+
+pub struct VersionInfo {
+  version : @semver.Version
+  deps : Array[Dependency]
+}
+
+// Type aliases
+pub type Registry = Array[(String, Array[VersionInfo])]
+
+// Traits
