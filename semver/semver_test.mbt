@@ -255,3 +255,65 @@ test "range renders back to a canonical string" {
     assert_eq(r, r2)
   }
 }
+
+///|
+fn must_range(s : String) -> @semver.Range {
+  match @semver.Range::parse(s) {
+    Ok(r) => r
+    Err(e) => abort("range parse(\{s}) failed: \{e}")
+  }
+}
+
+///|
+test "range union" {
+  let u = must_range("^1.0.0").union(must_range("^2.0.0"))
+  assert_true(u.satisfies(must_parse("1.5.0")))
+  assert_true(u.satisfies(must_parse("2.5.0")))
+  assert_true(!u.satisfies(must_parse("3.0.0")))
+  assert_true(!u.satisfies(must_parse("0.9.0")))
+  assert_eq(u.to_string(), ">=1.0.0 <2.0.0 || >=2.0.0 <3.0.0")
+}
+
+///|
+test "range intersect" {
+  let i = must_range("^1.2.0").intersect(must_range(">=1.5.0 <2.0.0"))
+  assert_true(i.satisfies(must_parse("1.5.0")))
+  assert_true(i.satisfies(must_parse("1.9.9")))
+  assert_true(!i.satisfies(must_parse("1.2.0")))
+  assert_true(!i.satisfies(must_parse("2.0.0")))
+  assert_eq(i.to_string(), ">=1.2.0 <2.0.0 >=1.5.0")
+}
+
+///|
+test "range intersect of disjoint ranges is empty" {
+  let i = must_range("^1.0.0").intersect(must_range("^2.0.0"))
+  assert_true(!i.satisfies(must_parse("1.5.0")))
+  assert_true(!i.satisfies(must_parse("2.5.0")))
+  assert_true(!i.satisfies(must_parse("1.0.0")))
+  assert_true(!i.satisfies(must_parse("2.0.0")))
+}
+
+///|
+test "range intersect preserves pre-release admission" {
+  // "^1.2.0" admits no pre-release, so the intersection admits none
+  // of the 1.2.3 pre-releases either — only the release itself.
+  let i = must_range(">=1.2.3-alpha").intersect(must_range("^1.2.0"))
+  assert_true(i.satisfies(must_parse("1.2.3")))
+  assert_true(!i.satisfies(must_parse("1.2.3-beta")))
+  assert_true(!i.satisfies(must_parse("1.2.3-alpha")))
+  // When BOTH sides name the same pre-release tuple, it stays admitted.
+  let j = must_range(">=1.2.3-alpha").intersect(must_range(">=1.2.3-alpha"))
+  assert_true(j.satisfies(must_parse("1.2.3-beta")))
+  // "*" admits no pre-release either.
+  let k = must_range("*").intersect(must_range(">=1.2.3-alpha"))
+  assert_true(k.satisfies(must_parse("1.2.3")))
+  assert_true(!k.satisfies(must_parse("1.2.3-beta")))
+}
+
+///|
+test "range intersect with hyphen ranges" {
+  let i = must_range("1.2.3 - 2.3.4").intersect(must_range("^2.0.0"))
+  assert_true(i.satisfies(must_parse("2.3.4")))
+  assert_true(!i.satisfies(must_parse("2.3.5")))
+  assert_true(!i.satisfies(must_parse("1.5.0")))
+}

@@ -481,3 +481,176 @@ pub fn max_satisfying(versions : Array[Version], range : Range) -> Version? {
   }
   best
 }
+
+///|
+/// The (major, minor, patch) tuples of pre-release versions named by
+/// comparators in `set`. A pre-release version is admitted by a set
+/// only when its tuple appears here.
+fn named_tuples(set : Array[Comparator]) -> Array[(Int32, Int32, Int32)] {
+  let out : Array[(Int32, Int32, Int32)] = []
+  for c in set {
+    if c.version.prerelease.length() > 0 {
+      let t = (c.version.major, c.version.minor, c.version.patch)
+      if !contains_tuple(out, t) {
+        out.push(t)
+      }
+    }
+  }
+  out
+}
+
+///|
+fn contains_tuple(
+  arr : Array[(Int32, Int32, Int32)],
+  t : (Int32, Int32, Int32),
+) -> Bool {
+  for x in arr {
+    if x.0 == t.0 && x.1 == t.1 && x.2 == t.2 {
+      return true
+    }
+  }
+  false
+}
+
+///|
+fn intersect_tuples(
+  a : Array[(Int32, Int32, Int32)],
+  b : Array[(Int32, Int32, Int32)],
+) -> Array[(Int32, Int32, Int32)] {
+  let out : Array[(Int32, Int32, Int32)] = []
+  for t in a {
+    if contains_tuple(b, t) && !contains_tuple(out, t) {
+      out.push(t)
+    }
+  }
+  out
+}
+
+///|
+/// The release version with the same core triple: pre-release and build
+/// metadata are dropped.
+fn strip_pre(v : Version) -> Version {
+  Version::{ major: v.major, minor: v.minor, patch: v.patch, prerelease: [], build: [], }
+}
+
+///|
+/// Rewrite one comparator for a merged set of an intersection. When its
+/// pre-release tuple is not named by a pre-release comparator on BOTH
+/// sides of the intersection, the tuple cannot be admitted by the
+/// intersection, so the comparator is rewritten to the equivalent
+/// release-only bound (`>=`/`>` become `>=`, `<`/`<=` become `<`).
+/// Returns `None` when the comparator makes the whole merged set
+/// unsatisfiable (an `=` pinned to a non-admitted pre-release).
+fn rewrite_for_intersect(
+  c : Comparator,
+  allowed : Array[(Int32, Int32, Int32)],
+) -> Comparator? {
+  if c.version.prerelease.length() == 0 {
+    return Some(c)
+  }
+  let t = (c.version.major, c.version.minor, c.version.patch)
+  if contains_tuple(allowed, t) {
+    return Some(c)
+  }
+  let release = strip_pre(c.version)
+  match c.op {
+    OpGte => Some(cmp(OpGte, release))
+    OpGt => Some(cmp(OpGte, release))
+    OpLt => Some(cmp(OpLt, release))
+    OpLte => Some(cmp(OpLt, release))
+    OpEq => None
+  }
+}
+
+///|
+/// Deduplicate comparators in a set (order-preserving).
+fn dedup_comparators(set : Array[Comparator]) -> Array[Comparator] {
+  let out : Array[Comparator] = []
+  for c in set {
+    let mut found = false
+    for d in out {
+      if c == d {
+        found = true
+      }
+    }
+    if !found {
+      out.push(c)
+    }
+  }
+  out
+}
+
+///|
+fn contains_set(sets : Array[Array[Comparator]], s : Array[Comparator]) -> Bool {
+  for x in sets {
+    if x == s {
+      return true
+    }
+  }
+  false
+}
+
+///|
+/// Merge two comparator sets of an intersection, preserving the
+/// node-semver pre-release admission rule: a pre-release tuple is
+/// admissible in the merged set only when a pre-release comparator on
+/// BOTH sides names it. Returns `None` when the merged set is
+/// unsatisfiable.
+fn merge_sets(a : Array[Comparator], b : Array[Comparator]) -> Array[Comparator]? {
+  let allowed = intersect_tuples(named_tuples(a), named_tuples(b))
+  let out : Array[Comparator] = []
+  for c in a {
+    match rewrite_for_intersect(c, allowed) {
+      Some(c2) => out.push(c2)
+      None => return None
+    }
+  }
+  for c in b {
+    match rewrite_for_intersect(c, allowed) {
+      Some(c2) => out.push(c2)
+      None => return None
+    }
+  }
+  Some(dedup_comparators(out))
+}
+
+///|
+/// The intersection of two ranges: a version satisfies it exactly when
+/// it satisfies both ranges, each under its own pre-release admission
+/// rule.
+pub fn Range::intersect(self : Range, other : Range) -> Range {
+  let sets : Array[Array[Comparator]] = []
+  for set_a in self.sets {
+    for set_b in other.sets {
+      match merge_sets(set_a, set_b) {
+        Some(merged) =>
+          if !contains_set(sets, merged) {
+            sets.push(merged)
+          }
+        None => ()
+      }
+    }
+  }
+  if sets.length() == 0 {
+    // No satisfiable combination: a single contradictory set, so the
+    // range renders and reports as empty instead of vacuous.
+    sets.push([cmp(OpGte, ver(1, 0, 0)), cmp(OpLt, ver(1, 0, 0))])
+  }
+  Range::{ sets }
+}
+
+///|
+/// The union of two ranges: a version satisfies it when it satisfies
+/// either range.
+pub fn Range::union(self : Range, other : Range) -> Range {
+  let sets : Array[Array[Comparator]] = []
+  for s in self.sets {
+    sets.push(s)
+  }
+  for s in other.sets {
+    if !contains_set(sets, s) {
+      sets.push(s)
+    }
+  }
+  Range::{ sets }
+}
