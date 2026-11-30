@@ -654,3 +654,157 @@ pub fn Range::union(self : Range, other : Range) -> Range {
   }
   Range::{ sets }
 }
+
+///|
+/// One end of the version interval denoted by a comparator set.
+priv struct Bound {
+  version : Version
+  inclusive : Bool
+}
+
+///|
+fn max_bound(a : Bound?, b : Bound) -> Bound {
+  match a {
+    None => b
+    Some(x) => {
+      let ord = compare(b.version, x.version)
+      if ord > 0 {
+        b
+      } else if ord < 0 {
+        x
+      } else {
+        Bound::{ version: x.version, inclusive: x.inclusive && b.inclusive }
+      }
+    }
+  }
+}
+
+///|
+fn min_bound(a : Bound?, b : Bound) -> Bound {
+  match a {
+    None => b
+    Some(x) => {
+      let ord = compare(b.version, x.version)
+      if ord < 0 {
+        b
+      } else if ord > 0 {
+        x
+      } else {
+        Bound::{ version: x.version, inclusive: x.inclusive && b.inclusive }
+      }
+    }
+  }
+}
+
+///|
+/// The smallest release version `>= v` when `inclusive` is true, or
+/// `> v` when false. A pre-release lower bound always resolves to the
+/// release with the same core triple, which is greater than every
+/// pre-release of that triple.
+fn smallest_release_at_or_after(v : Version, inclusive : Bool) -> Version {
+  if v.prerelease.length() > 0 {
+    return strip_pre(v)
+  }
+  if inclusive {
+    return v
+  }
+  Version::{ major: v.major, minor: v.minor, patch: v.patch + 1, prerelease: [], build: [], }
+}
+
+///|
+/// Whether one comparator set can be satisfied by any version. Bounds
+/// decide the release case exactly; for pre-releases, the pre-releases
+/// of a named tuple fill `[T-0, T)`, so a witness exists exactly when
+/// that interval meets the bounds.
+fn set_satisfiable(set : Array[Comparator]) -> Bool {
+  // An `=` comparator pins the set to one version: test it directly.
+  let mut pinned : Version? = None
+  for c in set {
+    if c.op == OpEq {
+      match pinned {
+        None => pinned = Some(c.version)
+        Some(p) => if compare(p, c.version) != 0 { return false }
+      }
+    }
+  }
+  match pinned {
+    Some(v) => return set_satisfies(set, v)
+    None => ()
+  }
+  let mut lower : Bound? = None
+  let mut upper : Bound? = None
+  for c in set {
+    match c.op {
+      OpGte =>
+        lower = Some(max_bound(lower, Bound::{ version: c.version, inclusive: true }))
+      OpGt =>
+        lower = Some(max_bound(lower, Bound::{ version: c.version, inclusive: false }))
+      OpLte =>
+        upper = Some(min_bound(upper, Bound::{ version: c.version, inclusive: true }))
+      OpLt =>
+        upper = Some(min_bound(upper, Bound::{ version: c.version, inclusive: false }))
+      OpEq => ()
+    }
+  }
+  // Release witness: the smallest release at or after the lower bound.
+  let low_v = match lower {
+    None => ver(0, 0, 0)
+    Some(b) => smallest_release_at_or_after(b.version, b.inclusive)
+  }
+  let release_ok = match upper {
+    None => true
+    Some(b) => {
+      let ord = compare(low_v, b.version)
+      ord < 0 || (ord == 0 && b.inclusive)
+    }
+  }
+  if release_ok {
+    return true
+  }
+  // Pre-release witnesses, one named tuple at a time.
+  for t in named_tuples(set) {
+    let t0 = ver_pre(t.0, t.1, t.2, ["0"])
+    let trel = ver(t.0, t.1, t.2)
+    let (lo_v, lo_inc) = match lower {
+      None => (t0, true)
+      Some(b) => {
+        let ord = compare(b.version, t0)
+        if ord > 0 {
+          (b.version, b.inclusive)
+        } else if ord < 0 {
+          (t0, true)
+        } else {
+          (t0, b.inclusive)
+        }
+      }
+    }
+    let (hi_v, hi_inc) = match upper {
+      None => (trel, false)
+      Some(b) => {
+        let ord = compare(b.version, trel)
+        if ord < 0 {
+          (b.version, b.inclusive)
+        } else {
+          (trel, false)
+        }
+      }
+    }
+    let ord = compare(lo_v, hi_v)
+    if ord < 0 || (ord == 0 && lo_inc && hi_inc) {
+      return true
+    }
+  }
+  false
+}
+
+///|
+/// Whether this range can be satisfied by any version at all. A range
+/// is empty exactly when every one of its comparator sets is empty.
+pub fn Range::is_empty(self : Range) -> Bool {
+  for set in self.sets {
+    if set_satisfiable(set) {
+      return false
+    }
+  }
+  true
+}

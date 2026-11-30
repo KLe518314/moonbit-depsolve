@@ -317,3 +317,27 @@ test "range intersect with hyphen ranges" {
   assert_true(!i.satisfies(must_parse("2.3.5")))
   assert_true(!i.satisfies(must_parse("1.5.0")))
 }
+
+///|
+test "range is_empty" {
+  assert_true(!must_range("^1.0.0").is_empty())
+  assert_true(!must_range("*").is_empty())
+  assert_true(!must_range("").is_empty())
+  assert_true(must_range(">=2.0.0 <1.0.0").is_empty())
+  assert_true(must_range(">=1.0.0 <1.0.0").is_empty())
+  assert_true(must_range(">1.2.3 <1.2.3").is_empty())
+  assert_true(must_range("<0.0.0").is_empty())
+  assert_true(must_range("<*").is_empty())
+  // A single point is satisfiable; an empty point is not.
+  assert_true(!must_range("1.2.3 - 1.2.3").is_empty())
+  assert_true(!must_range("=1.2.3-alpha").is_empty())
+  // Pre-release-only intervals: witnesses exist between the bounds.
+  assert_true(!must_range(">=1.2.3-alpha <1.2.3").is_empty())
+  assert_true(must_range(">1.2.3-alpha <1.2.3-alpha").is_empty())
+  // Two different pinned versions can never both hold.
+  let pinned = must_range("=1.2.3-alpha").intersect(must_range("=1.2.3-beta"))
+  assert_true(pinned.is_empty())
+  // is_empty composes with intersect.
+  assert_true(must_range("^1.0.0").intersect(must_range("^2.0.0")).is_empty())
+  assert_true(!must_range("^1.0.0").intersect(must_range("^1.5.0")).is_empty())
+}
