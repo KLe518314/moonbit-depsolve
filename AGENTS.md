@@ -8,9 +8,8 @@ This is a [MoonBit](https://docs.moonbitlang.com) project (module
 - `semver/` — vendored copy of our own `suncoke/semver` 0.1.0 library
   (SemVer 2.0.0 parsing, precedence, node-semver ranges), extended only
   where the resolver needs it. Its own blackbox/whitebox tests live there.
-- Root package (`suncoke/depsolve`) — the resolver: range algebra
-  (`range_ops.mbt`), the registry model (`registry.mbt`), graph resolution
-  (`resolve.mbt`) and conflict reporting (`conflict.mbt`).
+- Root package (`suncoke/depsolve`) — the resolver: the registry model
+  (`registry.mbt`), graph resolution and conflict reporting (`resolve.mbt`).
 - `cmd/main` — the CLI demo (`moon run cmd/main`).
 
 ## Conventions
