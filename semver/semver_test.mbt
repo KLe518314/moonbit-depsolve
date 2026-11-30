@@ -341,3 +341,21 @@ test "range is_empty" {
   assert_true(must_range("^1.0.0").intersect(must_range("^2.0.0")).is_empty())
   assert_true(!must_range("^1.0.0").intersect(must_range("^1.5.0")).is_empty())
 }
+
+///|
+test "range intersect rewrites a strict greater-than pre-release bound" {
+  // ">1.2.3-alpha" intersected with a range that admits no
+  // pre-release becomes ">=1.2.3": the release stays in, the
+  // pre-releases stay out.
+  let i = must_range(">1.2.3-alpha").intersect(must_range("^1.0.0"))
+  assert_true(i.satisfies(must_parse("1.2.3")))
+  assert_true(!i.satisfies(must_parse("1.2.3-beta")))
+  assert_true(!i.satisfies(must_parse("1.2.3-alpha")))
+}
+
+///|
+test "range intersect of a pinned pre-release with a release-only range is empty" {
+  let i = must_range("=1.2.3-alpha").intersect(must_range("^1.0.0"))
+  assert_true(i.is_empty())
+  assert_eq(i.to_string(), ">=1.0.0 <1.0.0")
+}

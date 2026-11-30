@@ -26,6 +26,6 @@ new-project track).
   rendering (`lockfile_text`).
 - CLI demo (`moon run cmd/main`) with three scenarios: clean resolve,
   compatible diamond, and a conflict report.
-- 47 tests covering range algebra, emptiness, resolution success /
+- 53 tests covering range algebra, emptiness, resolution success /
   backtrack / conflict / cycle / pre-release cases, and registry
   operations.

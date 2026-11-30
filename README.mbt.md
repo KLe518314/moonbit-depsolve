@@ -102,7 +102,7 @@ MoonBit 的包管理（mooncakes）需要回答一个经典问题：给定一组
 
     moon test
 
-47 个测试全部通过，覆盖：范围交集/并集的代数性质与预发布边界、空范围
+53 个测试全部通过，覆盖：范围交集/并集的代数性质与预发布边界、空范围
 判定、解析器在成功/回溯/冲突/环形依赖/预发布场景下的行为、冲突报告
 内容、注册表操作，以及 `semver/` 子包自带的全部测试。
 
@@ -112,7 +112,7 @@ MoonBit 的包管理（mooncakes）需要回答一个经典问题：给定一组
 Semantic Versioning 2.0.0: range intersection/union with exact node-semver
 pre-release admission semantics, highest-satisfying version selection,
 backtracking dependency-graph resolution with human-readable conflict
-reports, and a CLI demo. Zero dependencies. Run `moon test` (47 tests)
+reports, and a CLI demo. Zero dependencies. Run `moon test` (53 tests)
 and `moon run cmd/main` for a demo.
 
 ## License

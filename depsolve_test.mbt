@@ -268,3 +268,66 @@ test "registry_add replaces an existing entry" {
   let locked = solved_or_abort(@depsolve.resolve(reg, [must_dep("lib", "*")]))
   assert_eq(locked_version(locked, "lib"), "2.0.0")
 }
+
+///|
+test "resolver backtracks through a locked package" {
+  // b locks at 1.5.0 first (highest satisfying ^1.0.0), then a pins
+  // b to exactly 1.0.0: the locked version is rejected and the
+  // resolver falls back to b@1.0.0 instead of failing.
+  let mut reg = @depsolve.registry_new()
+  reg = @depsolve.registry_add(reg, "a", [must_info("1.0.0", [must_dep("b", "=1.0.0")])])
+  reg = @depsolve.registry_add(reg, "b", [
+    must_info("1.0.0", []),
+    must_info("1.5.0", []),
+  ])
+  let locked = solved_or_abort(@depsolve.resolve(reg, [must_dep("b", "^1.0.0"), must_dep("a", "^1.0.0")]))
+  assert_eq(locked_version(locked, "b"), "1.0.0")
+  assert_eq(locked_version(locked, "a"), "1.0.0")
+}
+
+///|
+test "resolver reports the first dead end when all branches fail" {
+  // Every branch dies, but the first dead end (a pinning b to 1.0.0
+  // while b was locked at 1.5.0) is the one reported, with the
+  // alternative version that would have satisfied the merged range.
+  let mut reg = @depsolve.registry_new()
+  reg = @depsolve.registry_add(reg, "a", [must_info("1.0.0", [must_dep("b", "=1.0.0")])])
+  reg = @depsolve.registry_add(reg, "b", [
+    must_info("1.0.0", []),
+    must_info("1.5.0", []),
+    must_info("2.0.0", []),
+  ])
+  reg = @depsolve.registry_add(reg, "d", [must_info("1.0.0", [must_dep("b", "^2.0.0")])])
+  let c = conflict_or_abort(@depsolve.resolve(reg, [
+    must_dep("b", "^1.0.0"),
+    must_dep("a", "^1.0.0"),
+    must_dep("d", "^1.0.0"),
+  ]))
+  assert_eq(c.name, "b")
+  assert_eq(c.constraints.length(), 2)
+  assert_eq(c.constraints[0].from, "root")
+  assert_eq(c.constraints[1].from, "a@1.0.0")
+  assert_eq(c.available.length(), 1)
+  assert_eq(c.available[0].to_string(), "1.0.0")
+  assert_true(@depsolve.conflict_text(c).contains("1 version(s) satisfy the merged range"))
+}
+
+///|
+test "lockfile text joins multiple lines" {
+  let mut reg = @depsolve.registry_new()
+  reg = @depsolve.registry_add(reg, "a", [must_info("1.0.0", [must_dep("c", "^1.0.0")])])
+  reg = @depsolve.registry_add(reg, "b", [must_info("1.0.0", [must_dep("c", "^1.2.0")])])
+  reg = @depsolve.registry_add(reg, "c", [
+    must_info("1.0.0", []),
+    must_info("1.2.0", []),
+    must_info("1.5.0", []),
+  ])
+  let locked = solved_or_abort(@depsolve.resolve(reg, [must_dep("a", "^1.0.0"), must_dep("b", "^1.0.0")]))
+  assert_eq(@depsolve.lockfile_text(locked), "a@1.0.0\nb@1.0.0\nc@1.5.0")
+}
+
+///|
+test "parse helpers reject bad input" {
+  assert_true(@depsolve.parse_dependency("lib", "=>1.0.0") is Err(_))
+  assert_true(@depsolve.version_info("1.02.3", []) is Err(_))
+}
