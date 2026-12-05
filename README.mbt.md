@@ -224,7 +224,7 @@ E3 的 lockfile 已单独存为 `examples/e2e-real/lockfile.txt`：
 
 - `semver/` — `suncoke/semver` 0.1.0 的复用代码（版本解析、优先级、
   范围匹配），并为解析器扩展了范围代数（`Range::intersect` /
-  `Range::union` / `Range::is_empty`）。它自带 29 个测试。
+  `Range::union` / `Range::is_empty`）。它自带 31 个测试。
 - `registry.mbt` — 注册表模型（关联表）与构造助手。
 - `resolve.mbt` — 回溯解析器、锁定结果与冲突报告。
 - `cmd/main` — CLI 演示（三个场景）。
