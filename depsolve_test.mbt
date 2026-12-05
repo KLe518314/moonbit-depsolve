@@ -349,3 +349,31 @@ test "parse helpers reject bad input" {
   assert_true(@depsolve.parse_dependency("lib", "=>1.0.0") is Err(_))
   assert_true(@depsolve.version_info("1.02.3", []) is Err(_))
 }
+
+///|
+test "review-wrong-lock: constraints node-semver rejects are parse errors, never locks" {
+  // The December review repro: the old parser accepted `1.*.3` as
+  // >=1.0.0 <2.0.0 and `1.x-alpha` / `x-alpha` as `*`, so the resolver
+  // locked a version node-semver says satisfies nothing. These ranges
+  // must now fail at parse time, before resolution ever runs.
+  assert_true(@depsolve.parse_dependency("a", "1.*.3") is Err(_))
+  assert_true(@depsolve.parse_dependency("a", "1.x-alpha") is Err(_))
+  assert_true(@depsolve.parse_dependency("a", "x-alpha") is Err(_))
+  assert_true(@depsolve.parse_dependency("a", "*.3") is Err(_))
+  assert_true(@depsolve.parse_dependency("a", "1.2.3+build..x") is Err(_))
+}
+
+///|
+test "review-wrong-lock: narrow prerelease interval resolves to its witness" {
+  // `>1.2.3-alpha <1.2.3-alpha.1` admits exactly 1.2.3-alpha.0; the
+  // old is_empty called it empty, which could hide a valid solution.
+  let mut reg = @depsolve.registry_new()
+  reg = @depsolve.registry_add(reg, "a", [
+    must_info("1.2.3-alpha.0", []),
+    must_info("1.2.3-alpha", []),
+  ])
+  let locked = solved_or_abort(
+    @depsolve.resolve(reg, [must_dep("a", ">1.2.3-alpha <1.2.3-alpha.1")]),
+  )
+  assert_eq(locked_version(locked, "a"), "1.2.3-alpha.0")
+}

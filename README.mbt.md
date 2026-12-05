@@ -11,10 +11,12 @@ MoonBit 依赖解析器：基于严格的 SemVer 2.0.0 版本语义，为 MoonBi
 > 解析器直接复用它的版本解析、优先级比较与范围匹配逻辑。
 >
 > 11 月初审未通过，理由是缺少可复现的运行证据。12 月重新申报时
-> 本期只补证据、不改核心逻辑：新增“可复现演示”章节（见下）、
-> 样例集（`fixtures/`）、真实 registry 端到端案例
-> （`examples/e2e-real/`）与一键复现脚本（`demo.sh`），
-> 全部输出均为实际跑出来的逐字记录。
+> 先补了证据：新增“可复现演示”章节（见下）、样例集（`fixtures/`）、
+> 真实 registry 端到端案例（`examples/e2e-real/`）与一键复现脚本
+> （`demo.sh`），全部输出均为实际跑出来的逐字记录。12 月初审随后又
+> 以范围语义问题驳回（见下文“与生态现有库的关系与范围语义”一节），
+> 本期又修了核心逻辑：内置的 semver 由 0.1.0 同步到 0.2.0，范围解析
+> 与判空改为与 node-semver 精确一致，求解器对锁定版本逐条复验原始约束。
 
 ## 它解决什么问题
 
@@ -32,6 +34,8 @@ MoonBit 的包管理（mooncakes）需要回答一个经典问题：给定一组
 - **依赖图解析**：回溯搜索，按 SemVer 优先级从高到低尝试候选版本，
   找到一组全局一致的版本锁定（lockfile）。处理环形依赖、深度回溯，
   找到的第一个解就是最大化解（每个包都取到约束允许的最高版本）。
+  出锁前还有最后一道关：求解器对每个锁定版本逐条复验原始约束，
+  任一条不满足就报冲突、绝不输出 lockfile。
 - **冲突检测与报告**：无解时指出是哪个包、哪几条约束冲突、分别由
   哪个包的哪个版本引入，而不是只报一句“无解”。
 - **CLI 演示**：`moon run cmd/main` 跑三个场景——干净解析、菱形依赖、
@@ -99,7 +103,7 @@ MoonBit 的包管理（mooncakes）需要回答一个经典问题：给定一组
 
 ### 测试：`moon test`
 
-    Total tests: 53, passed: 53, failed: 0.
+    Total tests: 71, passed: 71, failed: 0.
 
 完整输出见 `docs/evidence/moon-test.txt`。覆盖见下文“测试”一节。
 
@@ -202,6 +206,58 @@ E3 的 lockfile 已单独存为 `examples/e2e-real/lockfile.txt`：
 最高满足版本、并在约束打架时报出带来源的冲突”，不是对 x 的真实
 依赖图的复现。
 
+## 与生态现有库的关系与范围语义（12 月修复）
+
+12 月初审驳回理由有两条：其一，生态库
+[python123/moondepsolve v0.3.1](https://mooncakes.io/docs/python123/moondepsolve@0.3.1)
+已有通用的依赖求解；其二，本项目的范围处理会把按 node-semver 语义应当
+无解的约束解析为成功锁定。2026-12-05 逐项核实 moondepsolve 的公开 API 表
+（19 个函数）与 4 个源文件后，对照如下——只写核实过的差异：
+
+| 能力 | python123/moondepsolve v0.3.1 | suncoke/depsolve 0.1.0 |
+| --- | --- | --- |
+| 范围解析 / 匹配 | `parse_req` / `matches`；`VersionReq` 只有一组 `comparators`，无 `||` 并集结构 | 复用 `suncoke/semver` 0.2.0：支持 `||` 并集 |
+| 范围代数 | 无（无 `intersect` / `union` / `is_empty` / `contains`） | 有：`intersect` / `union` / `is_empty` / `contains` / `min_satisfying` / `max_satisfying` |
+| 判空 | 无 `is_empty` 公开函数 | `is_empty` 精确判定（区间 + 预发布准入），求解器还对锁定版本逐条复验原始约束 |
+| 依赖求解 | `resolve`，另有升级规划 `plan_upgrade`（HighestCompatible / MinimalChange）、冲突报告、依赖图（文本 / DOT）、lock 解析 | `resolve` 回溯 + 冲突报告 + lockfile 输出；无升级规划、无 DOT 图、无 lock 解析 |
+| CLI | `cmd/cli`：`resolve` / `plan`（读 registry / lock 文件） | `cmd/main` 三场景演示，无文件 CLI |
+| 可复现证据 | CI + 4 个文件 CLI 检查 | `fixtures/` 样例集 + `moonbitlang/x` 真实 64 版本端到端 + `./demo.sh` 一键复现 + 差分测试（316 个求解器案例对 node-semver） |
+
+本项目的差异不在“有没有求解器”（moondepsolve 也有），而在**范围语义的
+精确程度与可验证程度**：范围代数、精确判空、锁定前逐条复验，以及用
+node-semver（`semver@7.8.6`）差分测试逐行核过的语义表。moondepsolve 有的
+升级规划与 lock 解析，本项目没有——上表如实列出，不虚报。
+
+### 范围语义：具体输入输出（与 node-semver 差分验证）
+
+下表每一行都以 node-semver（`semver@7.8.6`）为标准答案核过
+（差分 harness：111 个范围 × 960 个版本、316 个求解器案例）；
+“本库结果”为修复后的实测：
+
+| # | 输入 | 按 node-semver 语义应有的结果 | 本库结果（修复后） |
+| --- | --- | --- | --- |
+| 1 | 范围 `<1.2.3`，判空 | 非空，见证 `0.0.0` | 非空 |
+| 2 | 范围 `>1.2.3-alpha <1.2.3-alpha.1`，判空 | 非空，见证 `1.2.3-alpha.0` | 非空 |
+| 3 | 范围 `>1.2.3 <1.2.4`，判空 | 空 | 空 |
+| 4 | `*` 包含 `1.2.3-alpha`？ | 否 | 否 |
+| 5 | `1.2.3-alpha` 满足 `1.2.x-alpha`？ | 否（只接纳正式版） | 否 |
+| 6 | `1.2.0` 满足 `1.2.x-alpha`？ | 是 | 是 |
+| 7 | 约束 `1.*.3`，仓库只有 `a@1.5.0` | 非法，无解 | 解析错误，不输出 lock |
+| 8 | 约束 `1.x-alpha` / `x-alpha`，仓库只有 `a@1.5.0` / `a@0.0.0` | 非法，无解 | 解析错误，不输出 lock |
+| 9 | 约束 `1.2.3+build..x` / `1.2.3+` | 非法 | 解析错误 |
+| 10 | `v1.2.3` / `>= 1.2.3` | 合法（`=1.2.3` / `>=1.2.3`） | 合法 |
+| 11 | `^1.2.3` 与 `>=1.5.0 <2.0.0` 的交集 | 同时满足两侧的版本即 `>=1.5.0 <2.0.0` | `>=1.5.0 <2.0.0` |
+| 12 | `=1.2.3-alpha` 与 `^1.0.0` 的交集 | 空（无版本同时满足两侧） | 空，渲染为 `<0.0.0-0` |
+
+12 月修复（初审驳回后）：内置 semver 由 0.1.0 同步到 0.2.0——范围解析
+收紧（拒绝无 minor 的部分版本预发布后缀、通配符后的数字、空 / 畸形
+构建元数据）并放宽（接受前导 `v` 与运算符后的空格）；`is_empty` 与
+`contains` 的预发布准入判定改为精确判定；求解器出锁前逐条复验原始约束。
+修复前旧代码在上述第 7、8 行把非法约束解析为成功锁定（`1.*.3` 锁
+`a@1.5.0`、`x-alpha` 锁 `a@0.0.0`），修复后改为解析错误；其余行在求解器
+层面的旧行为与标准答案一致（316 个案例差分测试，修复前除 4 个非法约束
+案例外全部一致）。
+
 ## API
 
 | 函数 | 说明 |
@@ -222,9 +278,9 @@ E3 的 lockfile 已单独存为 `examples/e2e-real/lockfile.txt`：
 
 ## 结构
 
-- `semver/` — `suncoke/semver` 0.1.0 的复用代码（版本解析、优先级、
-  范围匹配），并为解析器扩展了范围代数（`Range::intersect` /
-  `Range::union` / `Range::is_empty`）。它自带 31 个测试。
+- `semver/` — `suncoke/semver` 0.2.0 的复用代码（版本解析、优先级、
+  范围匹配、范围代数 `Range::intersect` / `Range::union` /
+  `Range::is_empty` / `Range::contains`、版本递增）。它自带 46 个测试。
 - `registry.mbt` — 注册表模型（关联表）与构造助手。
 - `resolve.mbt` — 回溯解析器、锁定结果与冲突报告。
 - `cmd/main` — CLI 演示（三个场景）。
@@ -246,14 +302,15 @@ E3 的 lockfile 已单独存为 `examples/e2e-real/lockfile.txt`：
 
     moon test
 
-53 个测试全部通过（`Total tests: 53, passed: 53, failed: 0`，
+71 个测试全部通过（`Total tests: 71, passed: 71, failed: 0`，
 见 `docs/evidence/moon-test.txt`），按文件分布：
 
 | 文件 | 数量 | 覆盖 |
 | ---- | ---- | ---- |
-| `depsolve_test.mbt`（黑盒） | 18 | 最高满足版本选择、兼容菱形、回溯、冲突报告、缺失包、环形依赖、预发布语义、锁定回退、范围合并 |
-| `depsolve_wbtest.mbt`（白盒） | 4 | `merged_range`、`pick_unassigned`、`check_assigned`、`sort_desc` |
-| `semver/semver_test.mbt`（黑盒） | 25 | 版本解析/优先级、全部范围形态（`^`、`~`、通配符、比较符、连字符、并集）、预发布准入规则、`max_satisfying`、范围交集/并集/空判定 |
+| `depsolve_test.mbt`（黑盒） | 20 | 最高满足版本选择、兼容菱形、回溯、冲突报告、缺失包、环形依赖、预发布语义、锁定回退、范围合并、非法约束拒绝、窄预发布区间求解 |
+| `depsolve_wbtest.mbt`（白盒） | 5 | `merged_range`、`pick_unassigned`、`check_assigned`、`sort_desc`、`verify_locked` |
+| `semver/semver_test.mbt`（黑盒） | 26 | 版本解析/优先级、全部范围形态（`^`、`~`、通配符、比较符、连字符、并集）、预发布准入规则、`max_satisfying`、范围交集/并集/空判定 |
+| `semver/review_test.mbt`（黑盒，12 月初审回归） | 14 | 判空漏判（`<1.2.3`、`>1.2.3-alpha <1.2.3-alpha.1`）、包含误判（`*` 与 `1.2.3-alpha`）、非法约束拒绝（`1.*.3`、`1.x-alpha`、`x-alpha`、空构建元数据）、`v` 前缀与运算符后空格 |
 | `semver/semver_wbtest.mbt`（白盒） | 6 | 数字比较防溢出、预发布比较边界、解析组件 |
 
 按评审关心的场景分组：
@@ -279,15 +336,18 @@ E3 的 lockfile 已单独存为 `examples/e2e-real/lockfile.txt`：
 Semantic Versioning 2.0.0: range intersection/union with exact node-semver
 pre-release admission semantics, highest-satisfying version selection,
 backtracking dependency-graph resolution with human-readable conflict
-reports, and a CLI demo. Zero dependencies. Run `moon test` (53 tests)
+reports, and a CLI demo. Zero dependencies. Run `moon test` (71 tests)
 and `moon run cmd/main` for a demo.
 
-December resubmission adds reproducible evidence only (no core-logic
-change): a public-registry-style fixture set (`fixtures/`, run with
-`moon run cmd/fixtures`), a real end-to-end case against the 64 published
-versions of `moonbitlang/x` from mooncakes.io (`examples/e2e-real/`,
-run with `moon run cmd/e2e`), and `./demo.sh`, which re-runs everything
-and cross-checks the data files against the program output.
+December resubmission adds reproducible evidence plus a range-semantics
+repair (after a second rejection on range semantics): a public-registry-style
+fixture set (`fixtures/`, run with `moon run cmd/fixtures`), a real end-to-end
+case against the 64 published versions of `moonbitlang/x` from mooncakes.io
+(`examples/e2e-real/`, run with `moon run cmd/e2e`), and `./demo.sh`, which
+re-runs everything and cross-checks the data files against the program output.
+The bundled semver engine was synced from 0.1.0 to 0.2.0 so range parsing and
+emptiness match node-semver exactly, and the resolver now re-verifies every
+locked version against the original constraints before emitting a lockfile.
 
 ## License
 

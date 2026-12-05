@@ -120,8 +120,28 @@ fn parse_component(s : String) -> Result[Int32?, String] {
 
 ///|
 fn parse_partial(text : String) -> Result[Partial, String] {
-  // Build metadata in a range is ignored, as in node-semver.
-  let no_build = split_str(text, "+")[0]
+  // node-semver accepts one leading lowercase `v` (`v1.2.3`); `V`
+  // and `vv` are rejected.
+  let stripped = if text.length() > 0 && text[0] == 'v' {
+    text.unsafe_substring(start=1, end=text.length())
+  } else {
+    text
+  }
+  // Build metadata in a range is ignored, as in node-semver, but it
+  // must still be well formed: `1.2.3+` and `1.2.3+build..x` are
+  // rejected, as node-semver rejects them.
+  let plus_parts = split_str(stripped, "+")
+  let no_build = plus_parts[0]
+  if plus_parts.length() > 1 {
+    let rest : Array[String] = []
+    for i in 1..<plus_parts.length() {
+      rest.push(plus_parts[i])
+    }
+    let build_str = join_strings(rest, "+")
+    if valid_id_list(build_str, false) is None {
+      return Err("invalid build metadata in range: " + build_str)
+    }
+  }
   let dash = index_of_char(no_build, '-')
   let (core_str, prerelease) = match dash {
     Some(i) => {
@@ -145,7 +165,13 @@ fn parse_partial(text : String) -> Result[Partial, String] {
   let mut wildcard_seen = false
   for part in parts {
     if wildcard_seen {
-      comps.push(None)
+      // node-semver rejects a number after a wildcard (`1.*.3`,
+      // `*.3`); only further wildcards may follow one.
+      if part == "x" || part == "X" || part == "*" {
+        comps.push(None)
+      } else {
+        return Err("version component after wildcard in range: " + part)
+      }
     } else {
       match parse_component(part) {
         Ok(Some(n)) => comps.push(Some(n))
@@ -159,6 +185,12 @@ fn parse_partial(text : String) -> Result[Partial, String] {
   }
   while comps.length() < 3 {
     comps.push(None)
+  }
+  // node-semver allows a pre-release suffix on a partial version only
+  // when major AND minor are both specified: `1.2.x-alpha` is valid,
+  // but `1.x-alpha`, `x-alpha`, and `1.*-alpha` are rejected.
+  if prerelease.length() > 0 && (comps[0] is None || comps[1] is None) {
+    return Err("pre-release requires major.minor in range: " + text)
   }
   Ok(Partial::{ major: comps[0], minor: comps[1], patch: comps[2], prerelease, })
 }
@@ -325,17 +357,35 @@ fn parse_set(set_str : String) -> Result[Array[Comparator], String] {
     return Err("malformed hyphen range: " + trimmed)
   }
   let out : Array[Comparator] = []
+  // node-semver allows whitespace between an operator and its version
+  // (`>= 1.2.3`, `> =1.2.3`): a token that is only an operator joins
+  // with the token that follows it.
+  let mut pending = ""
   for token in split_str(trimmed, " ") {
     if token.length() == 0 {
       continue
     }
-    match desugar_token(token) {
+    if token == ">=" ||
+      token == "<=" ||
+      token == ">" ||
+      token == "<" ||
+      token == "=" ||
+      token == "^" ||
+      token == "~" {
+      pending = pending + token
+      continue
+    }
+    match desugar_token(pending + token) {
       Ok(cs) =>
         for c in cs {
           out.push(c)
         }
       Err(e) => return Err(e)
     }
+    pending = ""
+  }
+  if pending.length() > 0 {
+    return Err("dangling operator in range: " + trimmed)
   }
   Ok(out)
 }
@@ -480,351 +530,4 @@ pub fn max_satisfying(versions : Array[Version], range : Range) -> Version? {
     }
   }
   best
-}
-
-///|
-/// The (major, minor, patch) tuples of pre-release versions named by
-/// comparators in `set`. A pre-release version is admitted by a set
-/// only when its tuple appears here.
-fn named_tuples(set : Array[Comparator]) -> Array[(Int32, Int32, Int32)] {
-  let out : Array[(Int32, Int32, Int32)] = []
-  for c in set {
-    if c.version.prerelease.length() > 0 {
-      let t = (c.version.major, c.version.minor, c.version.patch)
-      if !contains_tuple(out, t) {
-        out.push(t)
-      }
-    }
-  }
-  out
-}
-
-///|
-fn contains_tuple(
-  arr : Array[(Int32, Int32, Int32)],
-  t : (Int32, Int32, Int32),
-) -> Bool {
-  for x in arr {
-    if x.0 == t.0 && x.1 == t.1 && x.2 == t.2 {
-      return true
-    }
-  }
-  false
-}
-
-///|
-fn intersect_tuples(
-  a : Array[(Int32, Int32, Int32)],
-  b : Array[(Int32, Int32, Int32)],
-) -> Array[(Int32, Int32, Int32)] {
-  let out : Array[(Int32, Int32, Int32)] = []
-  for t in a {
-    if contains_tuple(b, t) && !contains_tuple(out, t) {
-      out.push(t)
-    }
-  }
-  out
-}
-
-///|
-/// The release version with the same core triple: pre-release and build
-/// metadata are dropped.
-fn strip_pre(v : Version) -> Version {
-  Version::{
-    major: v.major,
-    minor: v.minor,
-    patch: v.patch,
-    prerelease: [],
-    build: [],
-  }
-}
-
-///|
-/// Rewrite one comparator for a merged set of an intersection. When its
-/// pre-release tuple is not named by a pre-release comparator on BOTH
-/// sides of the intersection, the tuple cannot be admitted by the
-/// intersection, so the comparator is rewritten to the equivalent
-/// release-only bound (`>=`/`>` become `>=`, `<`/`<=` become `<`).
-/// Returns `None` when the comparator makes the whole merged set
-/// unsatisfiable (an `=` pinned to a non-admitted pre-release).
-fn rewrite_for_intersect(
-  c : Comparator,
-  allowed : Array[(Int32, Int32, Int32)],
-) -> Comparator? {
-  if c.version.prerelease.length() == 0 {
-    return Some(c)
-  }
-  let t = (c.version.major, c.version.minor, c.version.patch)
-  if contains_tuple(allowed, t) {
-    return Some(c)
-  }
-  let release = strip_pre(c.version)
-  match c.op {
-    OpGte => Some(cmp(OpGte, release))
-    OpGt => Some(cmp(OpGte, release))
-    OpLt => Some(cmp(OpLt, release))
-    OpLte => Some(cmp(OpLt, release))
-    OpEq => None
-  }
-}
-
-///|
-/// Deduplicate comparators in a set (order-preserving).
-fn dedup_comparators(set : Array[Comparator]) -> Array[Comparator] {
-  let out : Array[Comparator] = []
-  for c in set {
-    let mut found = false
-    for d in out {
-      if c == d {
-        found = true
-      }
-    }
-    if !found {
-      out.push(c)
-    }
-  }
-  out
-}
-
-///|
-fn contains_set(sets : Array[Array[Comparator]], s : Array[Comparator]) -> Bool {
-  for x in sets {
-    if x == s {
-      return true
-    }
-  }
-  false
-}
-
-///|
-/// Merge two comparator sets of an intersection, preserving the
-/// node-semver pre-release admission rule: a pre-release tuple is
-/// admissible in the merged set only when a pre-release comparator on
-/// BOTH sides names it. Returns `None` when the merged set is
-/// unsatisfiable.
-fn merge_sets(
-  a : Array[Comparator],
-  b : Array[Comparator],
-) -> Array[Comparator]? {
-  let allowed = intersect_tuples(named_tuples(a), named_tuples(b))
-  let out : Array[Comparator] = []
-  for c in a {
-    match rewrite_for_intersect(c, allowed) {
-      Some(c2) => out.push(c2)
-      None => return None
-    }
-  }
-  for c in b {
-    match rewrite_for_intersect(c, allowed) {
-      Some(c2) => out.push(c2)
-      None => return None
-    }
-  }
-  Some(dedup_comparators(out))
-}
-
-///|
-/// The intersection of two ranges: a version satisfies it exactly when
-/// it satisfies both ranges, each under its own pre-release admission
-/// rule.
-pub fn Range::intersect(self : Range, other : Range) -> Range {
-  let sets : Array[Array[Comparator]] = []
-  for set_a in self.sets {
-    for set_b in other.sets {
-      match merge_sets(set_a, set_b) {
-        Some(merged) => if !contains_set(sets, merged) { sets.push(merged) }
-        None => ()
-      }
-    }
-  }
-  if sets.length() == 0 {
-    // No satisfiable combination: a single contradictory set, so the
-    // range renders and reports as empty instead of vacuous.
-    sets.push([cmp(OpGte, ver(1, 0, 0)), cmp(OpLt, ver(1, 0, 0))])
-  }
-  Range::{ sets, }
-}
-
-///|
-/// The union of two ranges: a version satisfies it when it satisfies
-/// either range.
-pub fn Range::union(self : Range, other : Range) -> Range {
-  let sets : Array[Array[Comparator]] = []
-  for s in self.sets {
-    sets.push(s)
-  }
-  for s in other.sets {
-    if !contains_set(sets, s) {
-      sets.push(s)
-    }
-  }
-  Range::{ sets, }
-}
-
-///|
-/// One end of the version interval denoted by a comparator set.
-priv struct Bound {
-  version : Version
-  inclusive : Bool
-}
-
-///|
-fn max_bound(a : Bound?, b : Bound) -> Bound {
-  match a {
-    None => b
-    Some(x) => {
-      let ord = compare(b.version, x.version)
-      if ord > 0 {
-        b
-      } else if ord < 0 {
-        x
-      } else {
-        Bound::{ version: x.version, inclusive: x.inclusive && b.inclusive, }
-      }
-    }
-  }
-}
-
-///|
-fn min_bound(a : Bound?, b : Bound) -> Bound {
-  match a {
-    None => b
-    Some(x) => {
-      let ord = compare(b.version, x.version)
-      if ord < 0 {
-        b
-      } else if ord > 0 {
-        x
-      } else {
-        Bound::{ version: x.version, inclusive: x.inclusive && b.inclusive, }
-      }
-    }
-  }
-}
-
-///|
-/// The smallest release version `>= v` when `inclusive` is true, or
-/// `> v` when false. A pre-release lower bound always resolves to the
-/// release with the same core triple, which is greater than every
-/// pre-release of that triple.
-fn smallest_release_at_or_after(v : Version, inclusive : Bool) -> Version {
-  if v.prerelease.length() > 0 {
-    return strip_pre(v)
-  }
-  if inclusive {
-    return v
-  }
-  Version::{
-    major: v.major,
-    minor: v.minor,
-    patch: v.patch + 1,
-    prerelease: [],
-    build: [],
-  }
-}
-
-///|
-/// Whether one comparator set can be satisfied by any version. Bounds
-/// decide the release case exactly; for pre-releases, the pre-releases
-/// of a named tuple fill `[T-0, T)`, so a witness exists exactly when
-/// that interval meets the bounds.
-fn set_satisfiable(set : Array[Comparator]) -> Bool {
-  // An `=` comparator pins the set to one version: test it directly.
-  let mut pinned : Version? = None
-  for c in set {
-    if c.op == OpEq {
-      match pinned {
-        None => pinned = Some(c.version)
-        Some(p) => if compare(p, c.version) != 0 { return false }
-      }
-    }
-  }
-  match pinned {
-    Some(v) => return set_satisfies(set, v)
-    None => ()
-  }
-  let mut lower : Bound? = None
-  let mut upper : Bound? = None
-  for c in set {
-    match c.op {
-      OpGte =>
-        lower = Some(
-          max_bound(lower, Bound::{ version: c.version, inclusive: true, }),
-        )
-      OpGt =>
-        lower = Some(
-          max_bound(lower, Bound::{ version: c.version, inclusive: false, }),
-        )
-      OpLte =>
-        upper = Some(
-          min_bound(upper, Bound::{ version: c.version, inclusive: true, }),
-        )
-      OpLt =>
-        upper = Some(
-          min_bound(upper, Bound::{ version: c.version, inclusive: false, }),
-        )
-      OpEq => ()
-    }
-  }
-  // Release witness: the smallest release at or after the lower bound.
-  let low_v = match lower {
-    None => ver(0, 0, 0)
-    Some(b) => smallest_release_at_or_after(b.version, b.inclusive)
-  }
-  let release_ok = match upper {
-    None => true
-    Some(b) => {
-      let ord = compare(low_v, b.version)
-      ord < 0 || (ord == 0 && b.inclusive)
-    }
-  }
-  if release_ok {
-    return true
-  }
-  // Pre-release witnesses, one named tuple at a time.
-  for t in named_tuples(set) {
-    let t0 = ver_pre(t.0, t.1, t.2, ["0"])
-    let trel = ver(t.0, t.1, t.2)
-    let (lo_v, lo_inc) = match lower {
-      None => (t0, true)
-      Some(b) => {
-        let ord = compare(b.version, t0)
-        if ord > 0 {
-          (b.version, b.inclusive)
-        } else if ord < 0 {
-          (t0, true)
-        } else {
-          (t0, b.inclusive)
-        }
-      }
-    }
-    let (hi_v, hi_inc) = match upper {
-      None => (trel, false)
-      Some(b) => {
-        let ord = compare(b.version, trel)
-        if ord < 0 {
-          (b.version, b.inclusive)
-        } else {
-          (trel, false)
-        }
-      }
-    }
-    let ord = compare(lo_v, hi_v)
-    if ord < 0 || (ord == 0 && lo_inc && hi_inc) {
-      return true
-    }
-  }
-  false
-}
-
-///|
-/// Whether this range can be satisfied by any version at all. A range
-/// is empty exactly when every one of its comparator sets is empty.
-pub fn Range::is_empty(self : Range) -> Bool {
-  for set in self.sets {
-    if set_satisfiable(set) {
-      return false
-    }
-  }
-  true
 }

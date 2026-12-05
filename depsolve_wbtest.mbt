@@ -73,3 +73,21 @@ test "sort_desc orders by precedence, highest first" {
   assert_eq(sorted[1].version.to_string(), "1.2.0")
   assert_eq(sorted[2].version.to_string(), "1.0.0")
 }
+
+///|
+test "verify_locked catches a locked version outside an original constraint" {
+  // Final guard before a lock is emitted: every locked version must
+  // satisfy every original constraint one by one, not just the merged
+  // range. Here 1.2.0 satisfies ^1.0.0 but violates >=1.5.0.
+  let imposed = [
+    Imposed::{ name: "lib", range: wb_range("^1.0.0"), from: "root", },
+    Imposed::{ name: "lib", range: wb_range(">=1.5.0"), from: "a@1.0.0", },
+  ]
+  let assigned = [Locked::{ name: "lib", version: wb_version("1.2.0"), }]
+  match verify_locked(imposed, assigned) {
+    Some(c) => assert_eq(c.name, "lib")
+    None => abort("verify_locked should have failed")
+  }
+  let ok_assigned = [Locked::{ name: "lib", version: wb_version("1.5.0"), }]
+  assert_true(verify_locked(imposed, ok_assigned) is None)
+}

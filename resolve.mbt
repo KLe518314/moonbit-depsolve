@@ -126,6 +126,28 @@ fn copy_locked(a : Array[Locked]) -> Array[Locked] {
 }
 
 ///|
+/// Final guard before a lock is emitted: re-check every locked
+/// version against every original constraint imposed on its package,
+/// one by one. The merged (intersected) range is only an
+/// optimization; a lock is valid only if it satisfies the original
+/// constraints themselves. If any check fails, the branch is dead --
+/// report the conflict instead of emitting a bad lockfile.
+fn verify_locked(
+  imposed : Array[Imposed],
+  assigned : Array[Locked],
+) -> Conflict? {
+  for l in assigned {
+    let constraints = imposed_for(imposed, l.name)
+    for c in constraints {
+      if !c.range.satisfies(l.version) {
+        return Some(Conflict::{ name: l.name, constraints, available: [], })
+      }
+    }
+  }
+  None
+}
+
+///|
 /// Depth-first resolution: assign one package at a time, trying its
 /// candidate versions highest-first, and backtrack on failure. The
 /// first solution found is maximal: every package gets the highest
@@ -136,7 +158,14 @@ fn solve(
   assigned : Array[Locked],
 ) -> ResolveResult {
   match pick_unassigned(imposed, assigned) {
-    None => Solved(assigned)
+    None =>
+      // Final guard: re-check every locked version against every
+      // original constraint imposed on its package, one by one (see
+      // `verify_locked`). A lock is emitted only if it passes.
+      match verify_locked(imposed, assigned) {
+        Some(c) => Conflict(c)
+        None => Solved(assigned)
+      }
     Some(name) => {
       let constraints = imposed_for(imposed, name)
       let merged = merged_range(constraints)
