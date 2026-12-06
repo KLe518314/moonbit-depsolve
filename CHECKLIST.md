@@ -28,3 +28,37 @@
 
 - 修复提交 push 后，另起一笔文档提交，把 SUBMISSION.md“最新 commit”一行补为本次修复提交的 hash（仓库此前也是这么做的）。
 - 飞书报名表重交：由主聊与 kle 处理。
+
+---
+
+# 修复查验清单 — 2026-12-06（12 月复审驳回后，第二轮）
+
+按 `pre_submit_double_check` 技能：第一遍逐条对规则，第二遍核提交物本身。
+查验人：修复执行子代理；飞书报名表不在此列（改表须 kle 本人登飞书）。
+
+## 第一遍：逐条对规则
+
+- [x] **实质新增工作 / 重复不计入**（大赛规则）:本次修复是 2026-12-06 本期内新做的工作——范围层 `is_empty` 补上预发布顺序的唯一空洞（`is_immediate_successor`，新算法）、范围解析改为任意空白字符切分、内置 semver 与上游 0.2.0 重新同步、3 个求解器黑盒测试 + 4 个范围层回归测试、moondepsolve v0.4.0 复核、6 行新语义表、求解器差分 T17–T22 与第二轮范围差分 harness（818 个范围 × 4680 个版本）。
+- [x] **范围语义与 node-semver 精确一致**：求解器差分 322 个案例（65 SAT / 257 UNSAT）`ALL MATCH`，每一把锁都按 node-semver 逐条复验过原始约束；范围层第二轮差分 818 个范围 × 4680 个版本、325 组交集、26 组包含、46 个非法范围 `ALL MATCH`；第一轮 harness（111 × 960，求解器 316）重跑亦 `ALL MATCH`。复审指出的“出锁复验无法拦截”已查清根因在范围层而非复验层（`verify_locked` 用同一套 `satisfies` 复验，被锁版本确实满足字面比较器，错在 `is_empty` 对空区间的误判），修复说明已写入 README 与申报书，不甩锅、不虚报。
+- [x] **生态库现状已复核**：moondepsolve v0.4.0（新命名空间 `python123-ops/moondepsolve`，mooncakes.io 与 GitHub README 均已读，公开 API 层，未运行其代码）与 v0.3.1 是同一套 19 个公开函数、4 个源文件，无范围代数、无 `||`、无 `format_req`；改动只是维护项。对照表如实写明双方各有什么（含本项目没有的升级规划 / lock 解析），并写明 moondepsolve 的 `matches` 按其 README 不加 npm 风格预发布排除这一语义边界。
+- [x] **不造假数据**：所有数字均出自工具输出——`moon test` 78/78、求解器差分 322 案例、moondepsolve v0.4.0 对照出自 mooncakes.io 页面（2026-12-06 14:13 UTC 抓取，公开 API 表 19 个函数、4 个源文件）与 GitHub README。
+- [x] **无占位符**：文档中无 TODO / 待填项；SUBMISSION.md 的“最新 commit”一行按仓库惯例在修复提交之后另起一笔文档提交补 hash（见“待办”）。
+- [x] **不碰飞书报名表**：未动；改表重交由主聊与 kle 处理。
+- [x] **不碰无关文件**：只改本仓库文件；`cmd/difftest/`、`cmd/difftest2/`、`cmd/resdiff/` 等 harness 目录已删；`cmd/difftest2` 的生成器在 `~/workspace/hackathons/diff-harness/` 留档，不进仓库。
+- [x] **不花钱**：本次修复无任何支出。
+
+## 第二遍：核提交物本身
+
+- [x] `moon test`：78/78 通过（71 原有 + 7 新增：求解器黑盒 3 + 范围层 `review2-` 4）。
+- [x] `moon check --deny-warn`：干净，无警告（harness 目录已删后再跑）。
+- [x] `moon fmt` 已跑；`moon info` 已跑，`.mbti` 无变化（新辅助函数均为 private，无公开 API 变化）。
+- [x] `./demo.sh` 全绿：`moon test`、`cmd/main`、`cmd/fixtures`、`cmd/e2e` 与两项交叉校验均通过；`fixtures/output.txt` 与 `examples/e2e-real/output.txt` 与修复前逐字节一致（只有 `docs/evidence/moon-test.txt` 变了一行：71 → 78）。
+- [x] README（`README.mbt.md`，`README.md` 为其符号链接）与申报书数字一致：78 测试、322 求解器案例；内置 semver 测试数改为 50（46 + 4 个 `review2-` 回归测试）。
+- [x] 对照表与 18 行输入输出语义表已写入 README 与申报书；表中“它没有”的每一项都经 mooncakes 页面与 GitHub README 核实，“它有、我没有”的项（升级规划、lock 解析、文件 CLI）如实列出。
+- [x] CHANGELOG 新增 2026-12-06 第二轮修复条目；SUBMISSION.md 测试数与修复说明已同步，截止口径仍为“以官方通知为准（群里没公布，无硬截止）”。
+- [x] 差分 harness 输出已留档（求解器 `/tmp/resdiff-out-r2.txt`，`ALL MATCH`；范围层 `/tmp/diff2-out.txt`，`ALL MATCH`）。
+
+## 待办（不属于本次修复）
+
+- 修复提交 push 后，另起一笔文档提交，把 SUBMISSION.md“最新 commit”一行补为本次修复提交的 hash（仓库此前也是这么做的）。
+- 飞书报名表重交：由主聊与 kle 处理。

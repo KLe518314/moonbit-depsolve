@@ -377,3 +377,59 @@ test "review-wrong-lock: narrow prerelease interval resolves to its witness" {
   )
   assert_eq(locked_version(locked, "a"), "1.2.3-alpha.0")
 }
+
+///|
+test "review2-wrong-lock: the (L, L.0) gap interval locks nothing" {
+  // `>1.2.3-alpha <1.2.3-alpha.0` matches no version at all -- the
+  // old is_empty called it non-empty, so the solver went looking for
+  // a witness that does not exist. It must report a conflict even
+  // though both boundary versions are published.
+  let mut reg = @depsolve.registry_new()
+  reg = @depsolve.registry_add(reg, "a", [
+    must_info("1.2.3-alpha", []),
+    must_info("1.2.3-alpha.0", []),
+    must_info("1.2.3", []),
+  ])
+  let c = conflict_or_abort(
+    @depsolve.resolve(reg, [must_dep("a", ">1.2.3-alpha <1.2.3-alpha.0")]),
+  )
+  assert_eq(c.name, "a")
+  assert_eq(c.available.length(), 0)
+}
+
+///|
+test "review2-wrong-lock: combined constraints merged to the gap stay empty" {
+  // Two constraints that each admit versions, but whose intersection
+  // is exactly the gap interval: 1.2.3-beta must NOT be locked -- it
+  // satisfies the first constraint but not the second, and the merged
+  // range admits nothing.
+  let mut reg = @depsolve.registry_new()
+  reg = @depsolve.registry_add(reg, "a", [
+    must_info("1.2.3-beta", []),
+    must_info("1.2.3", []),
+  ])
+  let c = conflict_or_abort(
+    @depsolve.resolve(reg, [
+      must_dep("a", ">=1.2.3-alpha <1.2.3"),
+      must_dep("a", ">=1.0.0"),
+    ]),
+  )
+  assert_eq(c.name, "a")
+  assert_eq(c.available.length(), 0)
+}
+
+///|
+test "review2-wrong-lock: the neighbouring non-gap interval still locks" {
+  // `>1.2.3-alpha <1.2.3-alpha.0.0` admits 1.2.3-alpha.0 (and not
+  // 1.2.3-beta, which is above the upper bound): the gap fix must not
+  // turn live intervals empty.
+  let mut reg = @depsolve.registry_new()
+  reg = @depsolve.registry_add(reg, "a", [
+    must_info("1.2.3-alpha.0", []),
+    must_info("1.2.3-beta", []),
+  ])
+  let locked = solved_or_abort(
+    @depsolve.resolve(reg, [must_dep("a", ">1.2.3-alpha <1.2.3-alpha.0.0")]),
+  )
+  assert_eq(locked_version(locked, "a"), "1.2.3-alpha.0")
+}
