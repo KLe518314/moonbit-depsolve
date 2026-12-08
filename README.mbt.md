@@ -103,7 +103,7 @@ MoonBit 的包管理（mooncakes）需要回答一个经典问题：给定一组
 
 ### 测试：`moon test`
 
-    Total tests: 87, passed: 87, failed: 0.
+    Total tests: 89, passed: 89, failed: 0.
 
 完整输出见 `docs/evidence/moon-test.txt`。覆盖见下文“测试”一节。
 
@@ -241,7 +241,7 @@ node-semver（`semver@7.8.6`）差分测试逐行核过的语义表。同一输�
 ### 范围语义：具体输入输出（与 node-semver 差分验证）
 
 下表每一行都以 node-semver（`semver@7.8.6`）为标准答案核过
-（差分 harness：第三轮 1234 个范围 × 4680 个版本、334 个求解器案例；
+（差分 harness：第三轮 1277 个范围 × 4680 个版本、334 个求解器案例；
 前两轮用例是其子集）；
 “本库结果”为修复后的实测：
 
@@ -271,6 +271,7 @@ node-semver（`semver@7.8.6`）差分测试逐行核过的语义表。同一输�
 | 22 | 约束 `~1.2.3 >=1.3.0-alpha` / `1.2.x >=1.3.0-alpha`，仓库只有 `a@1.3.0-alpha` | 无解 | 无解，不输出 lock（生成上界 `<1.3.0-0`） |
 | 23 | 约束 `1.2.3 - 2.3` + `>=2.4.0-alpha`，仓库只有 `a@2.4.0-alpha` | 无解 | 无解，不输出 lock（连字符部分上界 `<2.4.0-0`） |
 | 24 | `*` 包含空洞区间 `>1.2.3-alpha <1.2.3-alpha.0`？ | 否（node `subset()` 实际行为） | 否（第三轮修复） |
+| 25 | 约束 `~>1.2.3`，仓库有 `a@1.2.9`、`a@1.3.0` | 锁 `a@1.2.9` | 锁 `a@1.2.9`（第三轮跟进：`~>` 与 `~` 同义） |
 
 12 月修复（初审驳回后）：内置 semver 由 0.1.0 同步到 0.2.0——范围解析
 收紧（拒绝无 minor 的部分版本预发布后缀、通配符后的数字、空 / 畸形
@@ -312,7 +313,7 @@ semver 侧同时指出 `>*` 被当成任意正式版、空子范围包含判断�
 T23–T34：评审反例、拆分约束、运算符通配符、tilde / x-range /
 连字符上界、依赖边反例与界内对照）全部一致，每一把锁都按
 node-semver 逐条复验过原始约束（修复前 7 个错误锁定）；范围层
-1234 个范围 × 4680 个版本亦全部一致。新增 4 个求解器黑盒测试 +
+1277 个范围 × 4680 个版本亦全部一致。新增 4 个求解器黑盒测试 +
 5 个范围层回归测试。`fixtures/output.txt` 与
 `examples/e2e-real/output.txt` 仅因范围渲染上界变 `-0` 而更新，
 锁定结果不变。
@@ -361,7 +362,7 @@ node-semver 逐条复验过原始约束（修复前 7 个错误锁定）；范�
 
     moon test
 
-87 个测试全部通过（`Total tests: 87, passed: 87, failed: 0`，
+89 个测试全部通过（`Total tests: 89, passed: 89, failed: 0`，
 见 `docs/evidence/moon-test.txt`），按文件分布：
 
 | 文件 | 数量 | 覆盖 |
@@ -395,7 +396,7 @@ node-semver 逐条复验过原始约束（修复前 7 个错误锁定）；范�
 Semantic Versioning 2.0.0: range intersection/union with exact node-semver
 pre-release admission semantics, highest-satisfying version selection,
 backtracking dependency-graph resolution with human-readable conflict
-reports, and a CLI demo. Zero dependencies. Run `moon test` (87 tests)
+reports, and a CLI demo. Zero dependencies. Run `moon test` (89 tests)
 and `moon run cmd/main` for a demo.
 
 December resubmission adds reproducible evidence plus a range-semantics

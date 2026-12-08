@@ -5,6 +5,12 @@ follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## Unreleased — 2026-12-08（12 月第二次复审驳回后的第三轮范围语义修复）
 
+### Fixed（第三轮跟进，重交前自查）
+
+- 内置 semver 同步 `~>` tilde 拼写对齐（node 运算符 `~>?`）；
+  求解器差分 334 案例、范围层 1277 个范围 × 4680 个版本复跑
+  全部一致。89 个测试全部通过，`./demo.sh` 全绿。
+
 12 月第二次复审驳回理由：同一范围 `^1.2.3 >=2.0.0-alpha` 在仓库
 仅有 `a@2.0.0-alpha` 时会被接受并锁定，按 node-semver 语义应当
 无解，锁定前复验也无法拦截。本次修复以 node-semver

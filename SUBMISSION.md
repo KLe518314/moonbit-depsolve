@@ -24,7 +24,7 @@
   mooncakes.io 上的 64 个已发布版本（0.1.0–0.5.10，原始响应存档），
   `moon run cmd/e2e` 跑 E1–E5，场景 E3 的 lockfile 存为 `lockfile.txt`，
   `check_e2e.py` 交叉校验。
-- **测试覆盖说明**（README“测试”一节）：87 个测试按文件与场景分组
+- **测试覆盖说明**（README“测试”一节）：89 个测试按文件与场景分组
   （回溯、环、锁定回退、冲突报告、预发布语义），`moon test` 全过。
 - **12 月修复**（初审驳回后，README“与生态现有库的关系与范围语义”
   一节）：内置 semver 由 0.1.0 同步到 0.2.0，范围解析与判空改为与
@@ -45,7 +45,7 @@
 重跑，见 `docs/evidence/moon-test.txt`）：
 
     ./demo.sh            # 一键重跑全部证据并交叉校验
-    moon test            # Total tests: 87, passed: 87, failed: 0.
+    moon test            # Total tests: 89, passed: 89, failed: 0.
     moon run cmd/main    # CLI 三个场景，输出见 docs/evidence/cli-demo.txt
     moon run cmd/fixtures  # 样例 F1–F4，输出见 fixtures/output.txt
     moon run cmd/e2e     # 真实案例 E1–E5，输出见 examples/e2e-real/output.txt
@@ -54,7 +54,7 @@
 
 仓库 https://github.com/KLe518314/moonbit-depsolve（公开，`main` 分支），
 12 月证据与修复工作已推（见 `git log`）。
-最新 commit：`22b92d9`（第三轮修复提交；另有本次 SUBMISSION.md 更新一笔提交在后）。
+最新 commit：`85aa692`（第三轮跟进修复提交；另有本次 SUBMISSION.md 更新一笔提交在后）。
 
 ## 第 2 步：填飞书报名问卷（kle 本人）
 
@@ -71,7 +71,7 @@
   > 基于严格 SemVer 2.0.0 的 MoonBit 依赖解析器：版本范围交集/并集
   > （保留 node-semver 预发布准入规则的精确语义）、最高满足版本选择、
   > 回溯式依赖图解析（含冲突检测与可读的冲突报告），以及 CLI 演示。
-  > 零依赖，87 个测试全部通过。12 月重新申报新增可复现证据：公开
+  > 零依赖，89 个测试全部通过。12 月重新申报新增可复现证据：公开
   > registry 风格样例集（fixtures/，F1–F4）、对 moonbitlang/x 真实
   > 64 个已发布版本的端到端解析（examples/e2e-real/，含 lockfile），
   > 一键复现脚本 ./demo.sh；另修范围语义：与 node-semver 精确一致，
