@@ -54,7 +54,7 @@
 
 仓库 https://github.com/KLe518314/moonbit-depsolve（公开，`main` 分支），
 12 月证据与修复工作已推（见 `git log`）。
-最新 commit：`9d661f4`（第二轮修复提交；另有本次 SUBMISSION.md 更新一笔提交在后）。
+最新 commit：`22b92d9`（第三轮修复提交；另有本次 SUBMISSION.md 更新一笔提交在后）。
 
 ## 第 2 步：填飞书报名问卷（kle 本人）
 
