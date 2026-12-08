@@ -103,7 +103,7 @@ MoonBit 的包管理（mooncakes）需要回答一个经典问题：给定一组
 
 ### 测试：`moon test`
 
-    Total tests: 89, passed: 89, failed: 0.
+    Total tests: 92, passed: 92, failed: 0.
 
 完整输出见 `docs/evidence/moon-test.txt`。覆盖见下文“测试”一节。
 
@@ -272,6 +272,8 @@ node-semver（`semver@7.8.6`）差分测试逐行核过的语义表。同一输�
 | 23 | 约束 `1.2.3 - 2.3` + `>=2.4.0-alpha`，仓库只有 `a@2.4.0-alpha` | 无解 | 无解，不输出 lock（连字符部分上界 `<2.4.0-0`） |
 | 24 | `*` 包含空洞区间 `>1.2.3-alpha <1.2.3-alpha.0`？ | 否（node `subset()` 实际行为） | 否（第三轮修复） |
 | 25 | 约束 `~>1.2.3`，仓库有 `a@1.2.9`、`a@1.3.0` | 锁 `a@1.2.9` | 锁 `a@1.2.9`（第三轮跟进：`~>` 与 `~` 同义） |
+| 26 | 约束 `~vv1.2.3` / `~1.*.3`，仓库有 `a@1.2.9`、`a@1.5.0` | 分别锁 `a@1.2.9` / `a@1.5.0` | 同左（最终拼写扫：`[v=]*` 前缀与通配符后数字与 node 一致） |
+| 27 | 约束 `> = 1.2.3` | 非法，无解 | 解析错误，不输出 lock（孤立 `=` 只在 `~`/`^` 后加入） |
 
 12 月修复（初审驳回后）：内置 semver 由 0.1.0 同步到 0.2.0——范围解析
 收紧（拒绝无 minor 的部分版本预发布后缀、通配符后的数字、空 / 畸形
@@ -362,7 +364,7 @@ node-semver 逐条复验过原始约束（修复前 7 个错误锁定）；范�
 
     moon test
 
-89 个测试全部通过（`Total tests: 89, passed: 89, failed: 0`，
+92 个测试全部通过（`Total tests: 92, passed: 92, failed: 0`，
 见 `docs/evidence/moon-test.txt`），按文件分布：
 
 | 文件 | 数量 | 覆盖 |
@@ -396,7 +398,7 @@ node-semver 逐条复验过原始约束（修复前 7 个错误锁定）；范�
 Semantic Versioning 2.0.0: range intersection/union with exact node-semver
 pre-release admission semantics, highest-satisfying version selection,
 backtracking dependency-graph resolution with human-readable conflict
-reports, and a CLI demo. Zero dependencies. Run `moon test` (89 tests)
+reports, and a CLI demo. Zero dependencies. Run `moon test` (92 tests)
 and `moon run cmd/main` for a demo.
 
 December resubmission adds reproducible evidence plus a range-semantics
