@@ -16,7 +16,7 @@ ROOT = Path(__file__).resolve().parent.parent
 def canonical_range(r):
     """Render a caret range the way Range::to_string does, so the
     JSON shorthand (^1.0.0) compares equal to the dump's canonical
-    form (>=1.0.0 <2.0.0). Only ^ ranges appear in the fixture deps."""
+    form (>=1.0.0 <2.0.0-0). Only ^ ranges appear in the fixture deps."""
     m = re.fullmatch(r"\^(\d+)\.(\d+)\.(\d+)", r)
     if not m:
         return r
@@ -27,7 +27,7 @@ def canonical_range(r):
         upper = f"0.{minor + 1}.0"
     else:
         upper = f"0.0.{patch + 1}"
-    return f">={major}.{minor}.{patch} <{upper}"
+    return f">={major}.{minor}.{patch} <{upper}-0"
 
 def parse_dump(text):
     """Parse the '== registry dump ... ==' section into

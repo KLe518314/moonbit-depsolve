@@ -62,3 +62,35 @@
 
 - 修复提交 push 后，另起一笔文档提交，把 SUBMISSION.md“最新 commit”一行补为本次修复提交的 hash（仓库此前也是这么做的）。
 - 飞书报名表重交：由主聊与 kle 处理。
+
+---
+
+# 修复查验清单 — 2026-12-08（12 月第二次复审驳回后，第三轮）
+
+按 `pre_submit_double_check` 技能：第一遍逐条对规则，第二遍核提交物本身。
+查验人：修复执行子代理；飞书报名表不在此列（改表由主聊处理）。
+
+## 第一遍：逐条对规则
+
+- [x] **实质新增工作 / 重复不计入**（大赛规则）：本次修复是 2026-12-08 本期内新做的工作——生成上界全部改 `<X.Y.Z-0`、`>*` / `<*` 空集展开、`contains` 按 node `subset()` 重写、内置 semver 重新同步、4 个求解器黑盒测试 + 5 个范围层回归测试、6 行新语义表、求解器差分 T23–T34 与第三轮范围差分 harness（1234 个范围 × 4680 个版本）。
+- [x] **范围语义与 node-semver 精确一致**：求解器差分 334 个案例（67 SAT / 263 UNSAT / 4 解析错误）`ALL MATCH`，每一把锁都按 node-semver 逐条复验过原始约束，修复前基线 7 个错误锁定（含评审反例 `^1.2.3 >=2.0.0-alpha` 锁 `a@2.0.0-alpha`、`>*` 锁 `a@2.0.0`）；范围层第三轮差分 1234 个范围 × 4680 个版本、380 组交集、52 组包含、106 个非法范围 `ALL MATCH`。复审指出的“锁定前复验无法拦截”已查清根因在范围展开而非复验层（`verify_locked` 用同一套 `satisfies` 复验，被锁版本满足旧展开的字面比较器），局限说明已写入 README 与申报书，不甩锅、不虚报。
+- [x] **不造假数据**：所有数字均出自工具输出——`moon test` 87/87、求解器差分 334 案例、`./demo.sh` 全绿。
+- [x] **无占位符**：文档中无 TODO / 待填项；SUBMISSION.md“最新 commit”一行按仓库惯例在修复提交之后另起一笔文档提交补 hash。
+- [x] **不碰飞书报名表**：未动；改表重交由主聊处理。
+- [x] **不碰无关文件**：只改本仓库文件；`cmd/resdiff/`、`cmd/difftest3/` 等 harness 目录已删；生成器在 `~/workspace/hackathons/diff-harness/` 留档，不进仓库。
+- [x] **不花钱**：本次修复无任何支出。
+
+## 第二遍：核提交物本身
+
+- [x] `moon test`：87/87 通过（78 原有 + 9 新增：求解器黑盒 4 + 范围层 `review3-` 5）。
+- [x] `moon check --deny-warn`：干净，无警告（harness 目录已删后再跑）。
+- [x] `moon fmt` 已跑；`moon info` 已跑，`.mbti` 无变化（新辅助函数均为 private，无公开 API 变化）。
+- [x] `./demo.sh` 全绿：`moon test`、`cmd/main`、`cmd/fixtures`、`cmd/e2e` 与两项交叉校验均通过；`fixtures/output.txt` 与 `examples/e2e-real/output.txt` 仅因范围渲染上界变 `-0` 更新（锁定结果不变，lockfile 逐字节不变），`docs/evidence/moon-test.txt` 变一行（78 → 87）；`scripts/check_fixtures.py` 的 caret 规范化期望同步改 `-0`。
+- [x] README 与申报书数字一致：87 测试、334 求解器案例、24 提交；内置 semver 测试数改为 55（50 + 5 个 `review3-` 回归测试）；语义表扩到 24 行；演示输出上界已改 `-0`。
+- [x] CHANGELOG 新增 2026-12-08 第三轮修复条目；SUBMISSION.md 测试数与修复说明已同步，截止口径仍为“以官方通知为准（群里没公布，无硬截止）”。
+- [x] 差分 harness 输出已留档（求解器 `/tmp/resdiff-compare.txt`，`ALL MATCH`，修复前 7 个错误锁定；范围层 `/tmp/diff3-compare.txt`，`ALL MATCH`）。
+
+## 待办（不属于本次修复）
+
+- 修复提交 push 后，另起一笔文档提交，把 SUBMISSION.md“最新 commit”一行补为本次修复提交的 hash。
+- 飞书报名表重交：由主聊处理。

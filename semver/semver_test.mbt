@@ -241,12 +241,12 @@ test "range edge cases: empty range, star-less-than, partial hyphen" {
 ///|
 test "range renders back to a canonical string" {
   let cases = [
-    ("^1.2.0", ">=1.2.0 <2.0.0"),
-    ("~1.2.3", ">=1.2.3 <1.3.0"),
-    ("1.2.x", ">=1.2.0 <1.3.0"),
+    ("^1.2.0", ">=1.2.0 <2.0.0-0"),
+    ("~1.2.3", ">=1.2.3 <1.3.0-0"),
+    ("1.2.x", ">=1.2.0 <1.3.0-0"),
     (">=1.0.0 <2.0.0", ">=1.0.0 <2.0.0"),
     ("1.2.3 - 2.3.4", ">=1.2.3 <=2.3.4"),
-    ("^1.0.0 || ^2.0.0", ">=1.0.0 <2.0.0 || >=2.0.0 <3.0.0"),
+    ("^1.0.0 || ^2.0.0", ">=1.0.0 <2.0.0-0 || >=2.0.0 <3.0.0-0"),
     ("*", "*"),
   ]
   for i in 0..<cases.length() {
@@ -280,7 +280,7 @@ test "range union" {
   assert_true(u.satisfies(must_parse("2.5.0")))
   assert_true(!u.satisfies(must_parse("3.0.0")))
   assert_true(!u.satisfies(must_parse("0.9.0")))
-  assert_eq(u.to_string(), ">=1.0.0 <2.0.0 || >=2.0.0 <3.0.0")
+  assert_eq(u.to_string(), ">=1.0.0 <2.0.0-0 || >=2.0.0 <3.0.0-0")
 }
 
 ///|

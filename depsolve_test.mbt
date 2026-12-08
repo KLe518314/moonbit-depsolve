@@ -433,3 +433,78 @@ test "review2-wrong-lock: the neighbouring non-gap interval still locks" {
   )
   assert_eq(locked_version(locked, "a"), "1.2.3-alpha.0")
 }
+
+///|
+test "review3-wrong-lock: ^1.2.3 >=2.0.0-alpha locks nothing" {
+  // The reviewer's exact example: caret's upper bound is <2.0.0-0,
+  // so with only a@2.0.0-alpha published the constraint is UNSAT.
+  // The old <2.0.0 bound let 2.0.0-alpha in through the pre-release
+  // admission rule, and verify_locked -- re-checking with the same
+  // satisfies -- could not intercept it.
+  let mut reg = @depsolve.registry_new()
+  reg = @depsolve.registry_add(reg, "a", [must_info("2.0.0-alpha", [])])
+  let c = conflict_or_abort(
+    @depsolve.resolve(reg, [must_dep("a", "^1.2.3 >=2.0.0-alpha")]),
+  )
+  assert_eq(c.name, "a")
+  assert_eq(c.available.length(), 0)
+  // Same split across two constraints (merged-range path).
+  let c2 = conflict_or_abort(
+    @depsolve.resolve(reg, [
+      must_dep("a", "^1.2.3"),
+      must_dep("a", ">=2.0.0-alpha"),
+    ]),
+  )
+  assert_eq(c2.name, "a")
+}
+
+///|
+test "review3-wrong-lock: operator-wildcard >* locks nothing, >=* locks" {
+  let mut reg = @depsolve.registry_new()
+  reg = @depsolve.registry_add(reg, "a", [
+    must_info("1.2.3", []),
+    must_info("2.0.0", []),
+  ])
+  let c = conflict_or_abort(@depsolve.resolve(reg, [must_dep("a", ">*")]))
+  assert_eq(c.name, "a")
+  let c2 = conflict_or_abort(@depsolve.resolve(reg, [must_dep("a", "<*")]))
+  assert_eq(c2.name, "a")
+  let locked = solved_or_abort(@depsolve.resolve(reg, [must_dep("a", ">=*")]))
+  assert_eq(locked_version(locked, "a"), "2.0.0")
+}
+
+///|
+test "review3-wrong-lock: tilde, x-range and hyphen upper bounds use -0" {
+  let mut reg = @depsolve.registry_new()
+  reg = @depsolve.registry_add(reg, "a", [must_info("1.3.0-alpha", [])])
+  let c = conflict_or_abort(
+    @depsolve.resolve(reg, [must_dep("a", "~1.2.3 >=1.3.0-alpha")]),
+  )
+  assert_eq(c.name, "a")
+  let c2 = conflict_or_abort(
+    @depsolve.resolve(reg, [must_dep("a", "1.2.x >=1.3.0-alpha")]),
+  )
+  assert_eq(c2.name, "a")
+  let mut reg2 = @depsolve.registry_new()
+  reg2 = @depsolve.registry_add(reg2, "a", [must_info("2.4.0-alpha", [])])
+  let c3 = conflict_or_abort(
+    @depsolve.resolve(reg2, [
+      must_dep("a", "1.2.3 - 2.3"),
+      must_dep("a", ">=2.4.0-alpha"),
+    ]),
+  )
+  assert_eq(c3.name, "a")
+}
+
+///|
+test "review3-wrong-lock: just inside the caret bound still locks" {
+  let mut reg = @depsolve.registry_new()
+  reg = @depsolve.registry_add(reg, "a", [
+    must_info("1.9.9", []),
+    must_info("2.0.0-alpha", []),
+  ])
+  let locked = solved_or_abort(
+    @depsolve.resolve(reg, [must_dep("a", "^1.2.3")]),
+  )
+  assert_eq(locked_version(locked, "a"), "1.9.9")
+}

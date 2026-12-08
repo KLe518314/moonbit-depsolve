@@ -13,7 +13,7 @@ c@1.5.0
 
 == 3. diamond, conflict ==
 cannot resolve c:
-  requires >=1.0.0 <2.0.0 (from a@1.0.0)
-  requires >=2.0.0 <3.0.0 (from b@1.0.0)
+  requires >=1.0.0 <2.0.0-0 (from a@1.0.0)
+  requires >=2.0.0 <3.0.0-0 (from b@1.0.0)
   no published version satisfies all of the above
 

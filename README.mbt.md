@@ -77,8 +77,8 @@ MoonBit 的包管理（mooncakes）需要回答一个经典问题：给定一组
 
     == 3. diamond, conflict ==
     cannot resolve c:
-      requires >=1.0.0 <2.0.0 (from a@1.0.0)
-      requires >=2.0.0 <3.0.0 (from b@1.0.0)
+      requires >=1.0.0 <2.0.0-0 (from a@1.0.0)
+      requires >=2.0.0 <3.0.0-0 (from b@1.0.0)
       no published version satisfies all of the above
 
 ## 可复现演示（12 月新增）
@@ -103,7 +103,7 @@ MoonBit 的包管理（mooncakes）需要回答一个经典问题：给定一组
 
 ### 测试：`moon test`
 
-    Total tests: 78, passed: 78, failed: 0.
+    Total tests: 87, passed: 87, failed: 0.
 
 完整输出见 `docs/evidence/moon-test.txt`。覆盖见下文“测试”一节。
 
@@ -126,8 +126,8 @@ MoonBit 的包管理（mooncakes）需要回答一个经典问题：给定一组
 
     == 3. diamond, conflict ==
     cannot resolve c:
-      requires >=1.0.0 <2.0.0 (from a@1.0.0)
-      requires >=2.0.0 <3.0.0 (from b@1.0.0)
+      requires >=1.0.0 <2.0.0-0 (from a@1.0.0)
+      requires >=2.0.0 <3.0.0-0 (from b@1.0.0)
       no published version satisfies all of the above
 
 ### 样例集：`moon run cmd/fixtures`
@@ -153,8 +153,8 @@ MoonBit 的包管理（mooncakes）需要回答一个经典问题：给定一组
 
     == F4. http ^2.0.0 + log ^0.1.0 (conflict) ==
     cannot resolve log:
-      requires >=0.1.0 <0.2.0 (from root)
-      requires >=0.2.0 <0.3.0 (from http@2.0.0)
+      requires >=0.1.0 <0.2.0-0 (from root)
+      requires >=0.2.0 <0.3.0-0 (from http@2.0.0)
       no published version satisfies all of the above
 
 解读：F1 选了 `http@1.1.0` 而不是 `1.2.0-beta.1`——预发布版本不被
@@ -187,8 +187,8 @@ F3 精确钉住预发布版时能锁定它；F4 冲突报告同时给出两条�
 
     == E4. tool =1.0.0 + moonbitlang/x ^0.4.0 (conflict) ==
     cannot resolve moonbitlang/x:
-      requires >=0.4.0 <0.5.0 (from root)
-      requires >=0.3.0 <0.4.0 (from tool@1.0.0)
+      requires >=0.4.0 <0.5.0-0 (from root)
+      requires >=0.3.0 <0.4.0-0 (from tool@1.0.0)
       no published version satisfies all of the above
 
     == E5. tool ^1.0.0 + moonbitlang/x ^0.4.0 ==
@@ -227,7 +227,7 @@ E3 的 lockfile 已单独存为 `examples/e2e-real/lockfile.txt`：
 | 判空 | 无 `is_empty` 公开函数 | `is_empty` 精确判定（区间 + 预发布准入），求解器还对锁定版本逐条复验原始约束 |
 | 依赖求解 | `resolve`，另有升级规划 `plan_upgrade`（HighestCompatible / MinimalChange）、冲突报告、依赖图（文本 / DOT）、lock 解析 | `resolve` 回溯 + 冲突报告 + lockfile 输出；无升级规划、无 DOT 图、无 lock 解析 |
 | CLI | `cmd/cli`：`resolve` / `plan`（读 registry / lock 文件） | `cmd/main` 三场景演示，无文件 CLI |
-| 可复现证据 | CI + 4 个文件 CLI 检查 | `fixtures/` 样例集 + `moonbitlang/x` 真实 64 版本端到端 + `./demo.sh` 一键复现 + 差分测试（322 个求解器案例对 node-semver） |
+| 可复现证据 | CI + 4 个文件 CLI 检查 | `fixtures/` 样例集 + `moonbitlang/x` 真实 64 版本端到端 + `./demo.sh` 一键复现 + 差分测试（334 个求解器案例对 node-semver） |
 
 本项目的差异不在“有没有求解器”（moondepsolve 也有），而在**范围语义的
 精确程度与可验证程度**：范围代数、精确判空、锁定前逐条复验，以及用
@@ -241,8 +241,8 @@ node-semver（`semver@7.8.6`）差分测试逐行核过的语义表。同一输�
 ### 范围语义：具体输入输出（与 node-semver 差分验证）
 
 下表每一行都以 node-semver（`semver@7.8.6`）为标准答案核过
-（差分 harness：第二轮 818 个范围 × 4680 个版本、322 个求解器案例；
-第一轮 111 个范围 × 960 个版本、316 个求解器案例亦仍全部一致）；
+（差分 harness：第三轮 1234 个范围 × 4680 个版本、334 个求解器案例；
+前两轮用例是其子集）；
 “本库结果”为修复后的实测：
 
 | # | 输入 | 按 node-semver 语义应有的结果 | 本库结果（修复后） |
@@ -265,6 +265,12 @@ node-semver（`semver@7.8.6`）差分测试逐行核过的语义表。同一输�
 | 16 | 组合约束 `>=1.2.3-alpha <1.2.3-alpha.0`，仓库有 `a@1.2.3-alpha` | 锁 `a@1.2.3-alpha` | 锁 `a@1.2.3-alpha` |
 | 17 | 约束 `>=1.2.3\t<2.0.0`（制表符分隔），仓库有 `a@1.5.0` | 锁 `a@1.5.0` | 锁 `a@1.5.0`（第二轮修复：旧代码拒绝该约束） |
 | 18 | 约束 `1.2.3\t-\t2.3.4`（制表符分隔的连字符范围），仓库有 `a@2.0.0` | 锁 `a@2.0.0` | 锁 `a@2.0.0`（第二轮修复） |
+| 19 | 约束 `^1.2.3 >=2.0.0-alpha`，仓库只有 `a@2.0.0-alpha` | 无解 | 无解，不输出 lock（第三轮修复：旧代码锁 `a@2.0.0-alpha`） |
+| 20 | 约束 `>*`，仓库有 `a@1.2.3`、`a@2.0.0` | 无解（`>*` 为空） | 无解，不输出 lock（第三轮修复：旧代码锁 `a@2.0.0`） |
+| 21 | 约束 `>=*`，仓库有 `a@1.2.3`、`a@2.0.0-alpha` | 锁 `a@1.2.3` | 锁 `a@1.2.3` |
+| 22 | 约束 `~1.2.3 >=1.3.0-alpha` / `1.2.x >=1.3.0-alpha`，仓库只有 `a@1.3.0-alpha` | 无解 | 无解，不输出 lock（生成上界 `<1.3.0-0`） |
+| 23 | 约束 `1.2.3 - 2.3` + `>=2.4.0-alpha`，仓库只有 `a@2.4.0-alpha` | 无解 | 无解，不输出 lock（连字符部分上界 `<2.4.0-0`） |
+| 24 | `*` 包含空洞区间 `>1.2.3-alpha <1.2.3-alpha.0`？ | 否（node `subset()` 实际行为） | 否（第三轮修复） |
 
 12 月修复（初审驳回后）：内置 semver 由 0.1.0 同步到 0.2.0——范围解析
 收紧（拒绝无 minor 的部分版本预发布后缀、通配符后的数字、空 / 畸形
@@ -291,6 +297,26 @@ semver 与上游 0.2.0 重新同步。第二轮差分：求解器 322 个案例�
 每一把锁都按 node-semver 逐条复验过原始约束；范围层 818 个范围 ×
 4680 个版本亦全部一致。新增 3 个求解器黑盒测试 + 4 个范围层回归测试。
 
+12 月第三轮修复（第二次复审驳回后，2026-12-08）：复审给了具体反例——
+同一范围 `^1.2.3 >=2.0.0-alpha` 在仓库仅有 `a@2.0.0-alpha` 时会被
+接受并锁定，按 node-semver 语义应当无解，锁定前复验也无法拦截；
+semver 侧同时指出 `>*` 被当成任意正式版、空子范围包含判断不符。
+根因仍在范围层：caret / tilde / x-range / 连字符部分版本等生成上界
+写成了 `<X.Y.Z`，node 是 `<X.Y.Z-0`（`^1.2.3` →
+`>=1.2.3 <2.0.0-0`），边界核心的预发布被 `>=2.0.0-alpha` 准入后
+溜入；`verify_locked` 用同一套 `satisfies` 复验，被锁版本确实满足
+旧展开的字面比较器，所以复验拦不住——这是复验的固有局限，文档如实
+保留，不把复验当成语义保证本身。修复：全部生成上界带 `-0`，
+`>*`、`<*` 展开为空集，`contains` 对齐 node `subset()` 实际行为；
+内置 semver 重新同步。第三轮差分：求解器 334 个案例（含新增
+T23–T34：评审反例、拆分约束、运算符通配符、tilde / x-range /
+连字符上界、依赖边反例与界内对照）全部一致，每一把锁都按
+node-semver 逐条复验过原始约束（修复前 7 个错误锁定）；范围层
+1234 个范围 × 4680 个版本亦全部一致。新增 4 个求解器黑盒测试 +
+5 个范围层回归测试。`fixtures/output.txt` 与
+`examples/e2e-real/output.txt` 仅因范围渲染上界变 `-0` 而更新，
+锁定结果不变。
+
 ## API
 
 | 函数 | 说明 |
@@ -313,7 +339,7 @@ semver 与上游 0.2.0 重新同步。第二轮差分：求解器 322 个案例�
 
 - `semver/` — `suncoke/semver` 0.2.0 的复用代码（版本解析、优先级、
   范围匹配、范围代数 `Range::intersect` / `Range::union` /
-  `Range::is_empty` / `Range::contains`、版本递增）。它自带 50 个测试。
+  `Range::is_empty` / `Range::contains`、版本递增）。它自带 55 个测试。
 - `registry.mbt` — 注册表模型（关联表）与构造助手。
 - `resolve.mbt` — 回溯解析器、锁定结果与冲突报告。
 - `cmd/main` — CLI 演示（三个场景）。
@@ -335,15 +361,15 @@ semver 与上游 0.2.0 重新同步。第二轮差分：求解器 322 个案例�
 
     moon test
 
-78 个测试全部通过（`Total tests: 78, passed: 78, failed: 0`，
+87 个测试全部通过（`Total tests: 87, passed: 87, failed: 0`，
 见 `docs/evidence/moon-test.txt`），按文件分布：
 
 | 文件 | 数量 | 覆盖 |
 | ---- | ---- | ---- |
-| `depsolve_test.mbt`（黑盒） | 23 | 最高满足版本选择、兼容菱形、回溯、冲突报告、缺失包、环形依赖、预发布语义、锁定回退、范围合并、非法约束拒绝、窄预发布区间求解、空洞区间求解 |
+| `depsolve_test.mbt`（黑盒） | 27 | 最高满足版本选择、兼容菱形、回溯、冲突报告、缺失包、环形依赖、预发布语义、锁定回退、范围合并、非法约束拒绝、窄预发布区间求解、空洞区间求解 |
 | `depsolve_wbtest.mbt`（白盒） | 5 | `merged_range`、`pick_unassigned`、`check_assigned`、`sort_desc`、`verify_locked` |
 | `semver/semver_test.mbt`（黑盒） | 26 | 版本解析/优先级、全部范围形态（`^`、`~`、通配符、比较符、连字符、并集）、预发布准入规则、`max_satisfying`、范围交集/并集/空判定 |
-| `semver/review_test.mbt`（黑盒，12 月两轮评审回归） | 18 | 判空漏判（`<1.2.3`、`>1.2.3-alpha <1.2.3-alpha.1`）、包含误判（`*` 与 `1.2.3-alpha`）、非法约束拒绝（`1.*.3`、`1.x-alpha`、`x-alpha`、空构建元数据）、`v` 前缀与运算符后空格、预发布空洞区间（`(L, L.0)` 为空）与邻近非空区间、制表符分隔比较器 |
+| `semver/review_test.mbt`（黑盒，12 月三轮评审回归） | 23 | 判空漏判（`<1.2.3`、`>1.2.3-alpha <1.2.3-alpha.1`）、包含误判（`*` 与 `1.2.3-alpha`）、非法约束拒绝（`1.*.3`、`1.x-alpha`、`x-alpha`、空构建元数据）、`v` 前缀与运算符后空格、预发布空洞区间（`(L, L.0)` 为空）与邻近非空区间、制表符分隔比较器、运算符通配符为空、生成上界 `-0`、空子范围 contains |
 | `semver/semver_wbtest.mbt`（白盒） | 6 | 数字比较防溢出、预发布比较边界、解析组件 |
 
 按评审关心的场景分组：
@@ -369,7 +395,7 @@ semver 与上游 0.2.0 重新同步。第二轮差分：求解器 322 个案例�
 Semantic Versioning 2.0.0: range intersection/union with exact node-semver
 pre-release admission semantics, highest-satisfying version selection,
 backtracking dependency-graph resolution with human-readable conflict
-reports, and a CLI demo. Zero dependencies. Run `moon test` (78 tests)
+reports, and a CLI demo. Zero dependencies. Run `moon test` (87 tests)
 and `moon run cmd/main` for a demo.
 
 December resubmission adds reproducible evidence plus a range-semantics

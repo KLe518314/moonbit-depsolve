@@ -2,7 +2,7 @@ suncoke/depsolve fixtures — public-registry-style sample
 source: fixtures/registry.json (4 packages, 15 versions)
 
 == registry dump (mirrors fixtures/registry.json) ==
-http: 1.0.0, 1.1.0 [tls >=1.0.0 <2.0.0], 1.2.0-beta.1 [tls >=1.0.0 <2.0.0], 2.0.0 [tls >=2.0.0 <3.0.0] [log >=0.2.0 <0.3.0],
+http: 1.0.0, 1.1.0 [tls >=1.0.0 <2.0.0-0], 1.2.0-beta.1 [tls >=1.0.0 <2.0.0-0], 2.0.0 [tls >=2.0.0 <3.0.0-0] [log >=0.2.0 <0.3.0-0],
 tls: 1.0.0, 1.0.5, 1.1.0, 2.0.0,
 json: 0.9.0, 1.0.0, 1.0.1, 1.1.0-beta.2, 1.1.0,
 log: 0.1.0, 0.2.0,
@@ -22,7 +22,7 @@ json@1.1.0-beta.2
 
 == F4. http ^2.0.0 + log ^0.1.0 (conflict) ==
 cannot resolve log:
-  requires >=0.1.0 <0.2.0 (from root)
-  requires >=0.2.0 <0.3.0 (from http@2.0.0)
+  requires >=0.1.0 <0.2.0-0 (from root)
+  requires >=0.2.0 <0.3.0-0 (from http@2.0.0)
   no published version satisfies all of the above
 

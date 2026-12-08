@@ -3,6 +3,40 @@
 All notable changes to `suncoke/depsolve` are documented here. The format
 follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
+## Unreleased — 2026-12-08（12 月第二次复审驳回后的第三轮范围语义修复）
+
+12 月第二次复审驳回理由：同一范围 `^1.2.3 >=2.0.0-alpha` 在仓库
+仅有 `a@2.0.0-alpha` 时会被接受并锁定，按 node-semver 语义应当
+无解，锁定前复验也无法拦截。本次修复以 node-semver
+（`semver@7.8.6`）为标准答案，第三轮差分 harness 逐行核过
+（求解器 334 个案例、范围层 1234 个范围 × 4680 个版本，全部一致；
+修复前求解器 7 个错误锁定）。87 个测试全部通过。
+
+### Fixed
+
+- 生成上界全部改为 `<X.Y.Z-0`（caret / tilde / x-range / 部分
+  版本 / 连字符部分上界）：`^1.2.3` 展开为 `>=1.2.3 <2.0.0-0`，
+  `^1.2.3 >=2.0.0-alpha` 不再锁 `a@2.0.0-alpha`。根因说明：
+  `verify_locked` 用同一套 `satisfies` 复验，被锁版本确实满足
+  旧展开的字面比较器，所以复验拦不住——错在范围展开，不在复验，
+  复验的这一局限如实保留。
+- `>*` / `<*` 展开为空集 `<0.0.0-0`（旧代码把 `>*` 当任意
+  正式版并会锁定最高正式版）；`>=*` 等仍为 `*`。
+- `contains` 对齐 node `subset()` 实际行为，包括空子范围
+  （`*` 不包含空洞区间与 `>*`）。
+- 内置 semver 与上游重新同步；`scripts/check_fixtures.py` 的
+  caret 规范化期望同步改 `-0` 上界。`fixtures/output.txt`、
+  `examples/e2e-real/output.txt`、CLI 证据仅因渲染上界变 `-0`
+  更新，锁定结果与 lockfile 不变。
+
+### Added
+
+- 4 个求解器黑盒测试（`depsolve_test.mbt`，以 `review3-` 开头）+
+  5 个范围层回归测试（`semver/review_test.mbt`）。
+- 求解器差分案例 T23–T34，求解器差分总数 322 → 334，全部一致，
+  每一把锁都按 node-semver 逐条复验过原始约束。
+- README 与申报书新增 6 行第三轮输入输出语义表（第 19–24 行）。
+
 ## Unreleased — 2026-12-06（12 月复审驳回后的第二轮范围语义修复）
 
 12 月复审驳回理由：组合约束会接受本应排除的预发布版本，出锁复验
