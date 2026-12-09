@@ -9,7 +9,7 @@ readme = "README.mbt.md"
 
 repository = "https://github.com/KLe518314/moonbit-depsolve"
 
-license = "Apache-2.0"
+license = "Apache-2.0 AND ISC"
 
 keywords = [
   "semver",

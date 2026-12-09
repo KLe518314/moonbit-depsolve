@@ -3,6 +3,36 @@
 All notable changes to `suncoke/depsolve` are documented here. The format
 follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
+## Unreleased — 2026-12-09（12 月第三次复审驳回后的第四轮修复）
+
+12 月第三次复审驳回理由：范围 `* || =2.0.0-alpha` 会锁定应排除
+的预发布版、合法 `1.x.x` 也被拒绝；semver 侧 `contains` 逐段
+改写 node-semver `subset.js` 缺 ISC 通知。本次修复以
+node-semver（`semver@7.8.6`）为标准答案，第四轮差分 harness
+逐行核过（求解器 342 个案例、范围层 1503 个范围 × 4680 个
+版本、6300 种拼写，全部一致）。97 个测试全部通过，
+`./demo.sh` 全绿。
+
+### Fixed
+
+- 内置 semver 解析与 `union` 按 node 解析器归一化：ANY 分支
+  吸收整个并集（`* || =2.0.0-alpha` 即 `*`，仓库只有
+  `a@2.0.0-alpha` 时无解、不再误锁；`>=0.0.0` 即 ANY），
+  null 集在并集中被丢弃。`verify_locked` 用同一套 `satisfies`
+  复验的局限如实保留——错在范围层，已在范围层修。
+- 通配符后通配符合法：`1.x.x`、`x.x.x`、`*.x` 现接受；
+  `1.x.3`、`1.2.x.x` 仍拒绝。
+- ISC 归属补齐：`semver/range_ops.mbt` 文件头附 ISC 全文，
+  仓库新增 `NOTICE` 披露内置 semver 派生范围；原创
+  Apache-2.0、派生 ISC，`moon.mod` 记为
+  `Apache-2.0 AND ISC`。
+
+### Added
+
+- 2 个求解器黑盒测试（`round4-`）+ 3 个范围层回归测试。
+- 求解器差分案例 T35–T42，总数 334 → 342，全部一致。
+- README 与申报书新增 3 行第四轮语义表（第 28–30 行）。
+
 ## Unreleased — 2026-12-08（12 月第二次复审驳回后的第三轮范围语义修复）
 
 ### Fixed（第三轮跟进，重交前自查）

@@ -508,3 +508,43 @@ test "review3-wrong-lock: just inside the caret bound still locks" {
   )
   assert_eq(locked_version(locked, "a"), "1.9.9")
 }
+
+///|
+test "round4-wrong-lock: * || =2.0.0-alpha must not lock the pre-release" {
+  // node-semver parses `* || =2.0.0-alpha` as plain `*` (an ANY
+  // branch absorbs the union), so with only a@2.0.0-alpha
+  // published the constraint is UNSAT. The old parser kept both
+  // branches and locked the pre-release.
+  let mut reg = @depsolve.registry_new()
+  reg = @depsolve.registry_add(reg, "a", [must_info("2.0.0-alpha", [])])
+  let c = conflict_or_abort(
+    @depsolve.resolve(reg, [must_dep("a", "* || =2.0.0-alpha")]),
+  )
+  assert_eq(c.name, "a")
+  // With a release also published, the release locks instead.
+  let mut reg2 = @depsolve.registry_new()
+  reg2 = @depsolve.registry_add(reg2, "a", [
+    must_info("2.0.0-alpha", []),
+    must_info("1.0.0", []),
+  ])
+  let locked = solved_or_abort(
+    @depsolve.resolve(reg2, [must_dep("a", "* || =2.0.0-alpha")]),
+  )
+  assert_eq(locked_version(locked, "a"), "1.0.0")
+  // Without an ANY branch the pinned pre-release still locks.
+  let locked2 = solved_or_abort(
+    @depsolve.resolve(reg, [must_dep("a", "^1.0.0 || =2.0.0-alpha")]),
+  )
+  assert_eq(locked_version(locked2, "a"), "2.0.0-alpha")
+}
+
+///|
+test "round4-legal-range: 1.x.x resolves like 1.x" {
+  let mut reg = @depsolve.registry_new()
+  reg = @depsolve.registry_add(reg, "a", [
+    must_info("1.5.0", []),
+    must_info("2.0.0", []),
+  ])
+  let locked = solved_or_abort(@depsolve.resolve(reg, [must_dep("a", "1.x.x")]))
+  assert_eq(locked_version(locked, "a"), "1.5.0")
+}

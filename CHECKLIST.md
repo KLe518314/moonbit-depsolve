@@ -120,3 +120,22 @@
 - [x] README / 申报书 / SUBMISSION 数字一致：92 测试、28 提交，
   语义表扩到 27 行，最新修复提交 `14b4b6a`。
 - [x] 未碰飞书报名表。
+
+# 第四轮修复查验 — 2026-12-09（第三次复审驳回后）
+
+- [x] **评审反例复现并修复**：`* || =2.0.0-alpha` 旧锁
+  `a@2.0.0-alpha`、node 无解（ANY 吸收并集）；`1.x.x` 旧解析
+  报错、node 合法。现解析/`union` 按 node 归一化，通配符后
+  通配符合法，内置 semver 重新同步。
+- [x] **ISC 归属补齐**：`semver/range_ops.mbt` 文件头 ISC 全文 +
+  仓库 `NOTICE` 披露派生范围；README/申报书许可证节更正；
+  `moon.mod` 为 `Apache-2.0 AND ISC`。
+- [x] **差分复跑**：求解器 342 案例（73 SAT / 265 UNSAT /
+  4 解析错误）`ALL MATCH`，每一把锁按 node 逐条复验；范围层
+  1503 个范围 × 4680 个版本、6300 种拼写 `ALL MATCH`；
+  harness 生成目录已删，不入仓。
+- [x] `moon test` 97/97（92 + 2 求解器 + 3 范围层）；
+  `moon check --deny-warn` 干净；`./demo.sh` 全绿。
+- [x] README / 申报书 / SUBMISSION 数字一致：97 测试、30 提交，
+  语义表扩到 30 行。
+- [x] 未碰飞书报名表。
