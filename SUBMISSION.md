@@ -24,7 +24,7 @@
   mooncakes.io 上的 64 个已发布版本（0.1.0–0.5.10，原始响应存档），
   `moon run cmd/e2e` 跑 E1–E5，场景 E3 的 lockfile 存为 `lockfile.txt`，
   `check_e2e.py` 交叉校验。
-- **测试覆盖说明**（README“测试”一节）：97 个测试按文件与场景分组
+- **测试覆盖说明**（README“测试”一节）：112 个测试按文件与场景分组
   （回溯、环、锁定回退、冲突报告、预发布语义），`moon test` 全过。
 - **12 月修复**（初审驳回后，README“与生态现有库的关系与范围语义”
   一节）：内置 semver 由 0.1.0 同步到 0.2.0，范围解析与判空改为与
@@ -46,11 +46,20 @@
   内置 `semver/range_ops.mbt` 文件头 ISC 全文）；求解器差分 342
   个案例全部一致。
 
+- **12 月第五轮修复**（第四次复审驳回后，2026-12-11）：同步上游
+  semver 第五轮修复——内置 semver 的 bump 全部按 node-semver 7.8.6
+  `inc()` 对齐（评审反例：`1.2.3-rc.1` patch 应得 `1.2.3` 而非
+  `1.2.4`，`1.2.3-alpha` prerelease 应得 `1.2.3-alpha.0` 而非
+  `alpha.1`）；仓库外 oracle 差分矩阵 88 格（11 版本 × 8 操作）
+  修复前 22 处不一致、修复后全部一致；bump 回归测试首次镜像
+  进内置 semver（+15，内置 semver 测试 63 → 78，全仓 97 → 112）。
+bump 不参与求解，仅同步保持内置引擎与上游一致。
+
 本地验证（2026-12-03 实测，工具链 moon 0.1.20261117；修复后 2026-12-05
 重跑，见 `docs/evidence/moon-test.txt`）：
 
     ./demo.sh            # 一键重跑全部证据并交叉校验
-    moon test            # Total tests: 97, passed: 97, failed: 0.
+    moon test            # Total tests: 112, passed: 112, failed: 0.
     moon run cmd/main    # CLI 三个场景，输出见 docs/evidence/cli-demo.txt
     moon run cmd/fixtures  # 样例 F1–F4，输出见 fixtures/output.txt
     moon run cmd/e2e     # 真实案例 E1–E5，输出见 examples/e2e-real/output.txt
@@ -59,7 +68,7 @@
 
 仓库 https://github.com/KLe518314/moonbit-depsolve（公开，`main` 分支），
 12 月证据与修复工作已推（见 `git log`）。
-最新 commit：`22021c6`（第四轮修复提交；另有本次 SUBMISSION.md 更新一笔提交在后）。
+最新 commit：`ecd9cbb`（第五轮修复提交；另有本次文档更新一笔提交在后，计数以推送后 totals 提交为准）。
 
 ## 第 2 步：填飞书报名问卷（kle 本人）
 
@@ -76,7 +85,7 @@
   > 基于严格 SemVer 2.0.0 的 MoonBit 依赖解析器：版本范围交集/并集
   > （保留 node-semver 预发布准入规则的精确语义）、最高满足版本选择、
   > 回溯式依赖图解析（含冲突检测与可读的冲突报告），以及 CLI 演示。
-  > 零依赖，97 个测试全部通过。12 月重新申报新增可复现证据：公开
+  > 零依赖，112 个测试全部通过。12 月重新申报新增可复现证据：公开
   > registry 风格样例集（fixtures/，F1–F4）、对 moonbitlang/x 真实
   > 64 个已发布版本的端到端解析（examples/e2e-real/，含 lockfile），
   > 一键复现脚本 ./demo.sh；另修范围语义：与 node-semver 精确一致，

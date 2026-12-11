@@ -3,6 +3,38 @@
 All notable changes to `suncoke/depsolve` are documented here. The format
 follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
+## Unreleased — 2026-12-11（12 月第四次复审驳回后的第五轮修复）
+
+12 月第四次复审驳回理由：内置 semver 的版本递增与申报的 npm
+语义不符——把 `1.2.3-rc.1` 做 patch 递增得到 `1.2.4`、把
+`1.2.3-alpha` 做 prerelease 递增得到 `1.2.3-alpha.1`；
+node-semver 对应结果是 `1.2.3` 和 `1.2.3-alpha.0`。本次同步
+上游 semver 第五轮修复（`bump.mbt` 与仓库外 oracle 逐格核过：
+11 个版本 × 8 种操作共 88 格矩阵，修复前 22 处不一致、修复后
+全部一致），bump 回归测试首次镜像进内置 semver。112 个测试
+全部通过（97 + 15 个镜像的 bump 测试）。`./demo.sh` 本轮未
+重跑——bump 不参与求解且行为变化不改任何演示输出。
+
+### Fixed
+
+- 内置 semver 的 `bump_major` / `bump_minor` / `bump_patch` /
+  `bump_prerelease` / `next_prerelease` 全部按 node-semver 7.8.6
+  `inc()` 对齐：预发布版 patch 只去掉后缀（评审反例
+  `1.2.3-rc.1` → `1.2.3`）；`x.y.0` 的 minor、`x.0.0` 的 major
+  带预发布时只去掉后缀；无数字预发布追加 `.0`
+  （`1.2.3-alpha` → `1.2.3-alpha.0`）；最靠右数字标识符递增
+  （`1.2.3-alpha.1.beta` → `1.2.3-alpha.2.beta`）；带 tag 且现
+  预发布含数字跟随时保留通用递增；多段点分标签合法（发布版
+  `1.2.3` + `alpha.beta` → `1.2.4-alpha.beta.0`）。
+- `bump_build` 保持原标注语义，文档标明非 node inc（与上游
+  一致，本仓无相关承诺）。
+
+### Added
+
+- 内置 semver 镜像 `bump_test.mbt`（15 个测试，含 2 个 `round5-`
+  回归测试），内置 semver 测试 63 → 78，全仓 97 → 112。
+- README 与申报书新增 2 行第五轮语义表（第 31–32 行）。
+
 ## Unreleased — 2026-12-09（12 月第三次复审驳回后的第四轮修复）
 
 12 月第三次复审驳回理由：范围 `* || =2.0.0-alpha` 会锁定应排除

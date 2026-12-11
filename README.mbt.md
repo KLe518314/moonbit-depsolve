@@ -277,6 +277,8 @@ node-semver（`semver@7.8.6`）差分测试逐行核过的语义表。同一输�
 | 28 | 约束 `* \|\| =2.0.0-alpha`，仓库只有 `a@2.0.0-alpha` | 无解（node 解析为 `*`） | 无解，不输出 lock（第四轮修复：旧代码锁 `a@2.0.0-alpha`） |
 | 29 | 约束 `^1.0.0 \|\| =2.0.0-alpha`，仓库只有 `a@2.0.0-alpha` | 锁 `a@2.0.0-alpha` | 锁 `a@2.0.0-alpha`（无 ANY 分支时各分支独立准入） |
 | 30 | 约束 `1.x.x`，仓库有 `a@1.5.0`、`a@2.0.0` | 锁 `a@1.5.0` | 锁 `a@1.5.0`（第四轮修复：旧代码拒绝合法 `1.x.x`） |
+| 31 | `1.2.3-rc.1` 做 patch 递增（内置 semver 的 `bump_patch`） | `1.2.3`（只去后缀，不进位） | `1.2.3`（第五轮修复：旧代码得 `1.2.4`；`1.2.0-rc.1` 做 minor 得 `1.2.0`、`1.0.0-rc.1` 做 major 得 `1.0.0` 同理） |
+| 32 | `1.2.3-alpha` 做 prerelease 递增（内置 semver 的 `bump_prerelease`） | `1.2.3-alpha.0`（无数字时追加 `0`） | `1.2.3-alpha.0`（第五轮修复：旧代码得 `alpha.1`；`alpha.beta` 同理追加 `.0`，`alpha.1.beta` 递增最靠右数字得 `alpha.2.beta`） |
 
 12 月修复（初审驳回后）：内置 semver 由 0.1.0 同步到 0.2.0——范围解析
 收紧（拒绝无 minor 的部分版本预发布后缀、通配符后的数字、空 / 畸形
@@ -339,6 +341,21 @@ ANY 分支吸收整个并集（`* || =2.0.0-alpha` 即 `*`），旧代码保留
 4680 个版本、6300 种拼写全部一致。新增 2 个求解器黑盒测试 +
 3 个范围层回归测试。
 
+12 月第五轮修复（第四次复审驳回后，2026-12-11）：复审指出内置
+semver 的版本递增与申报的 npm 语义不符——把 `1.2.3-rc.1` 做
+patch 递增得到 `1.2.4`、把 `1.2.3-alpha` 做 prerelease 递增得到
+`1.2.3-alpha.1`；node-semver 对应结果是 `1.2.3` 和
+`1.2.3-alpha.0`。根因在内置 semver 副本：旧递增实现无条件把
+对应分量加一，把「最靠右数字加一、没有数字则补 `0`」简化成
+了「末尾追加」加一。修复：同步上游 semver 第五轮修复，全部
+bump 函数按 node-semver 7.8.6 `inc()` 逐项对齐——预发布版
+patch 只去掉后缀、零边界的 minor/major 只去掉后缀、无数字
+预发布追加 `.0`、最靠右数字标识符递增、带 tag 时保留通用
+递增（含多段点分标签）。仓库外 oracle 差分矩阵 88 格（11 个
+版本 × 8 种操作）修复前 22 处不一致、修复后全部一致；bump
+回归测试首次镜像进内置 semver（15 个）。bump 不参与约束
+求解，仅为让内置引擎与上游保持一致。
+
 ## API
 
 | 函数 | 说明 |
@@ -361,7 +378,8 @@ ANY 分支吸收整个并集（`* || =2.0.0-alpha` 即 `*`），旧代码保留
 
 - `semver/` — `suncoke/semver` 0.2.0 的复用代码（版本解析、优先级、
   范围匹配、范围代数 `Range::intersect` / `Range::union` /
-  `Range::is_empty` / `Range::contains`、版本递增）。它自带 63 个测试。
+  `Range::is_empty` / `Range::contains`、版本递增）。它自带 78 个测试
+  （含第五轮首次镜像的 `bump_test.mbt` 15 个）。
 - `registry.mbt` — 注册表模型（关联表）与构造助手。
 - `resolve.mbt` — 回溯解析器、锁定结果与冲突报告。
 - `cmd/main` — CLI 演示（三个场景）。
@@ -383,7 +401,7 @@ ANY 分支吸收整个并集（`* || =2.0.0-alpha` 即 `*`），旧代码保留
 
     moon test
 
-97 个测试全部通过（`Total tests: 97, passed: 97, failed: 0`，
+112 个测试全部通过（`Total tests: 112, passed: 112, failed: 0`，
 见 `docs/evidence/moon-test.txt`），按文件分布：
 
 | 文件 | 数量 | 覆盖 |
@@ -393,6 +411,7 @@ ANY 分支吸收整个并集（`* || =2.0.0-alpha` 即 `*`），旧代码保留
 | `semver/semver_test.mbt`（黑盒） | 26 | 版本解析/优先级、全部范围形态（`^`、`~`、通配符、比较符、连字符、并集）、预发布准入规则、`max_satisfying`、范围交集/并集/空判定 |
 | `semver/review_test.mbt`（黑盒，12 月四轮评审回归） | 31 | 判空漏判（`<1.2.3`、`>1.2.3-alpha <1.2.3-alpha.1`）、包含误判（`*` 与 `1.2.3-alpha`）、非法约束拒绝（`1.*.3`、`1.x-alpha`、`x-alpha`、空构建元数据）、`v` 前缀与运算符后空格、预发布空洞区间（`(L, L.0)` 为空）与邻近非空区间、制表符分隔比较器、运算符通配符为空、生成上界 `-0`、空子范围 contains |
 | `semver/semver_wbtest.mbt`（白盒） | 6 | 数字比较防溢出、预发布比较边界、解析组件 |
+| `semver/bump_test.mbt`（黑盒，第五轮 bump 回归） | 15 | 版本递增与 node-semver `inc()` 对齐：预发布版 patch 只去后缀、零边界 major/minor 只去后缀、无数字预发布追加 `.0`、最靠右数字递增、带 tag 保留通用递增、多段点分标签、长数字不溢出 |
 
 按评审关心的场景分组：
 
@@ -417,7 +436,7 @@ ANY 分支吸收整个并集（`* || =2.0.0-alpha` 即 `*`），旧代码保留
 Semantic Versioning 2.0.0: range intersection/union with exact node-semver
 pre-release admission semantics, highest-satisfying version selection,
 backtracking dependency-graph resolution with human-readable conflict
-reports, and a CLI demo. Zero dependencies. Run `moon test` (97 tests)
+reports, and a CLI demo. Zero dependencies. Run `moon test` (112 tests)
 and `moon run cmd/main` for a demo.
 
 December resubmission adds reproducible evidence plus a range-semantics
@@ -429,6 +448,14 @@ re-runs everything and cross-checks the data files against the program output.
 The bundled semver engine was synced from 0.1.0 to 0.2.0 so range parsing and
 emptiness match node-semver exactly, and the resolver now re-verifies every
 locked version against the original constraints before emitting a lockfile.
+Round 5 (2026-12-11) synced the bundled engine's `bump` functions to
+node-semver 7.8.6 `inc()`: pre-release patch/minor/major increments only
+drop the suffix at the relevant zero boundary (`1.2.3-rc.1` patch -> `1.2.3`),
+numberless pre-releases gain a `.0` segment (`1.2.3-alpha` prerelease ->
+`1.2.3-alpha.0`), and the right-most numeric identifier is incremented
+wherever it sits; an 88-cell differential matrix (11 versions x 8 operations,
+run against a `semver@7.8.6` oracle installed outside both repos) went
+from 22 mismatches before the fix to 0 after it.
 
 ## License
 
