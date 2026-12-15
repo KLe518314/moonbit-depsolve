@@ -3,20 +3,35 @@
 All notable changes to `suncoke/depsolve` are documented here. The format
 follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
+## Unreleased — 2026-12-15（内置 semver 同步第七轮修复）
+
+姊妹项目 semver 第六次复审被驳回：评审否定数字标识符按
+IEEE-754 double 判等的口径，要求 SemVer 2.0.0 完整数值排序。
+本次同步上游第七轮修复：内置 semver 数字预发布标识符比较改
+精确大整数数值比较（`9007199254740992 < 9007199254740993`、
+`99999999999999999999 < 100000000000000000000`）；bump 递增保留
+node MAX_SAFE 语义。113 个测试全部通过，`./demo.sh` 全绿。
+
+### Fixed
+
+- 内置 semver 大数标识符比较按 SemVer 2.0.0 第 11.4.1 条精确
+  数值排序，删除 double 判等；求解器的 satisfies/判空/选版走
+  同一 compare 自动跟随。范围满足性在超大标识符上与 node 有意
+  不同，是遵循 SemVer 标准的取舍。
+
 ## Unreleased — 2026-12-14（12 月第五次复审驳回后的第六轮修复）
 
 本项目初审已通过（2026-12-14 18:08 通知）；姊妹项目 semver
 因大数预发布标识符递增被驳回。本次同步上游 semver 第六轮
 修复：内置 semver 只递增 numberify 范围内（小于
-MAX_SAFE_INTEGER）的数字标识符，数字标识符比较按 IEEE-754
-double 与 node `compareIdentifiers` 对齐。112 个测试全部
-通过，`./demo.sh` 全绿。
+MAX_SAFE_INTEGER）的数字标识符。112 个测试全部通过，
+`./demo.sh` 全绿。（同轮的 double 判等比较口径已被第七轮
+取代，见上。）
 
 ### Fixed
 
-- 内置 semver 大数标识符递增与比较对齐 node-semver 7.8.6
-  （`rc.99999999999999999999` 递增追加 `.0`；与
-  `rc.100000000000000000000` 比较相等）。
+- 内置 semver 大数标识符递增对齐 node-semver 7.8.6
+  （`rc.99999999999999999999` 递增追加 `.0`）。
 
 ## Unreleased — 2026-12-11（12 月第四次复审驳回后的第五轮修复）
 

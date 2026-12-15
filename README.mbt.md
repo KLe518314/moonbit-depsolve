@@ -401,14 +401,14 @@ patch 只去掉后缀、零边界的 minor/major 只去掉后缀、无数字
 
     moon test
 
-112 个测试全部通过（`Total tests: 112, passed: 112, failed: 0`，
+113 个测试全部通过（`Total tests: 113, passed: 113, failed: 0`，
 见 `docs/evidence/moon-test.txt`），按文件分布：
 
 | 文件 | 数量 | 覆盖 |
 | ---- | ---- | ---- |
 | `depsolve_test.mbt`（黑盒） | 29 | 最高满足版本选择、兼容菱形、回溯、冲突报告、缺失包、环形依赖、预发布语义、锁定回退、范围合并、非法约束拒绝、窄预发布区间求解、空洞区间求解 |
 | `depsolve_wbtest.mbt`（白盒） | 5 | `merged_range`、`pick_unassigned`、`check_assigned`、`sort_desc`、`verify_locked` |
-| `semver/semver_test.mbt`（黑盒） | 26 | 版本解析/优先级、全部范围形态（`^`、`~`、通配符、比较符、连字符、并集）、预发布准入规则、`max_satisfying`、范围交集/并集/空判定 |
+| `semver/semver_test.mbt`（黑盒） | 27 | 版本解析/优先级、全部范围形态（`^`、`~`、通配符、比较符、连字符、并集）、预发布准入规则、`max_satisfying`、范围交集/并集/空判定 |
 | `semver/review_test.mbt`（黑盒，12 月四轮评审回归） | 31 | 判空漏判（`<1.2.3`、`>1.2.3-alpha <1.2.3-alpha.1`）、包含误判（`*` 与 `1.2.3-alpha`）、非法约束拒绝（`1.*.3`、`1.x-alpha`、`x-alpha`、空构建元数据）、`v` 前缀与运算符后空格、预发布空洞区间（`(L, L.0)` 为空）与邻近非空区间、制表符分隔比较器、运算符通配符为空、生成上界 `-0`、空子范围 contains |
 | `semver/semver_wbtest.mbt`（白盒） | 6 | 数字比较防溢出、预发布比较边界、解析组件 |
 | `semver/bump_test.mbt`（黑盒，第五轮 bump 回归） | 15 | 版本递增与 node-semver `inc()` 对齐：预发布版 patch 只去后缀、零边界 major/minor 只去后缀、无数字预发布追加 `.0`、最靠右数字递增、带 tag 保留通用递增、多段点分标签、长数字不溢出 |
